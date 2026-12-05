@@ -5352,6 +5352,54 @@
           }
         }
       },
+      "AnnouncementComparisonDto": {
+        "required": [
+          "id",
+          "name",
+          "channel",
+          "queue",
+          "result",
+          "countA",
+          "countB",
+          "steps"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "channel": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "queue": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "result": {
+            "$ref": "#/components/schemas/BoardDifference"
+          },
+          "countA": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "countB": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnnouncementStepDto"
+            }
+          }
+        }
+      },
       "AnnouncementDto": {
         "required": [
           "id",
@@ -5513,6 +5561,39 @@
           "stopped",
           "cancelled"
         ]
+      },
+      "AnnouncementStepDto": {
+        "required": [
+          "kind",
+          "a",
+          "b"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/ComparisonStepKind"
+          },
+          "a": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecordedAnnouncementDto"
+              }
+            ]
+          },
+          "b": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RecordedAnnouncementDto"
+              }
+            ]
+          }
+        }
       },
       "ApiProblem": {
         "type": "object",
@@ -8794,6 +8875,69 @@
           }
         }
       },
+      "RecordedAnnouncementDto": {
+        "required": [
+          "start",
+          "end",
+          "result",
+          "sounds",
+          "pauses",
+          "title",
+          "circuit",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "number",
+            "format": "double"
+          },
+          "end": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "result": {
+            "$ref": "#/components/schemas/AnnouncementResult"
+          },
+          "sounds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pauses": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SoundPauseDto"
+            }
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "circuit": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "value": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        }
+      },
       "RecorderStatusDto": {
         "required": [
           "recording",
@@ -8854,7 +8998,8 @@
         "required": [
           "a",
           "b",
-          "boards"
+          "boards",
+          "announcements"
         ],
         "type": "object",
         "properties": {
@@ -8868,6 +9013,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/BoardComparisonDto"
+            }
+          },
+          "announcements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnnouncementComparisonDto"
             }
           }
         }

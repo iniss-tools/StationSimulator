@@ -107,7 +107,9 @@ public sealed class RemoteAudioDisplay : BoardDisplay, ITimedDisplay, IAnnouncem
         if (recordings is not null && !queue.Off)
         {
             var request = (recordings, title, circuit);
-            if (queue.Playing is null || queue.Request != request)
+            // RWAV po prevzati je vzdy nove hlasenie (riadiaci INISS posiela zoznam len kym ho vzdialeny neprevezme) - aj
+            // rovnake, ktore by inak zaniklo v hrajucom (prehratie zaznamu s odhadnutou dlzkou, zastavene a znova zadane)
+            if (queue.Playing is null || queue.Request != request || queue.Taken)
             {
                 Finish(queue, now, AnnouncementResult.Stopped);
                 var sounds = RemoteSound.Parse(recordings);

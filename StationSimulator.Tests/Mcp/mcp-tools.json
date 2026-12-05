@@ -3209,7 +3209,7 @@
     {
       "name": "compare_recordings",
       "title": "Compare recordings",
-      "description": "Compares what the boards showed in two recordings, e.g. before and after a timetable change. Recordings are replayed without waiting; each board becomes a sequence of states (changes within 1 s are one state) and the sequences of A and B are aligned.",
+      "description": "Compares what the boards showed and what was announced in two recordings, e.g. before and after a timetable or announcement script change. Recordings are replayed without waiting; each board becomes a sequence of states (changes within 1 s are one state), each channel of an AK Signal controller and each queue of a remote INISS a sequence of announcements, and the sequences of A and B are aligned.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3222,7 +3222,7 @@
             "type": "string"
           },
           "board": {
-            "description": "Only this board (id \"line-address\").",
+            "description": "Only this board or announcement device (id \"line-address\").",
             "type": [
               "string",
               "null"
@@ -3230,12 +3230,12 @@
             "default": null
           },
           "onlyDifferences": {
-            "description": "Leave out boards and steps that are the same in both recordings.",
+            "description": "Leave out boards, announcement sequences and steps that are the same in both recordings.",
             "type": "boolean",
             "default": true
           },
           "maxSteps": {
-            "description": "Maximum number of steps per board (1-500).",
+            "description": "Maximum number of steps per board or announcement sequence (1-500).",
             "type": "integer",
             "default": 50
           }
@@ -3431,6 +3431,247 @@
             "items": {
               "type": "string"
             }
+          },
+          "announcementCounts": {
+            "description": "Announcement sequences (one per channel of an AK Signal controller or queue of a remote INISS) by result.",
+            "type": "object",
+            "properties": {
+              "same": {
+                "description": "Same sequence in both recordings.",
+                "type": "integer"
+              },
+              "different": {
+                "description": "Sequences that differ.",
+                "type": "integer"
+              },
+              "onlyA": {
+                "description": "Present only in recording A.",
+                "type": "integer"
+              },
+              "onlyB": {
+                "description": "Present only in recording B.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "same",
+              "different",
+              "onlyA",
+              "onlyB"
+            ]
+          },
+          "announcements": {
+            "description": "Compared announcement sequences (without the same ones when onlyDifferences); steps align the announcements of A and B by their recordings, pauses, title, circuit and switch-on value. Times [s from the start of the recording] and result are shown only: the replay estimates recording lengths.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "channel": {
+                  "type": "integer"
+                },
+                "queue": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "result": {
+                  "type": "string",
+                  "enum": [
+                    "same",
+                    "different",
+                    "onlyA",
+                    "onlyB"
+                  ]
+                },
+                "countA": {
+                  "type": "integer"
+                },
+                "countB": {
+                  "type": "integer"
+                },
+                "steps": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "same",
+                          "changed",
+                          "removed",
+                          "added"
+                        ]
+                      },
+                      "a": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "start": {
+                            "type": "number"
+                          },
+                          "end": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "result": {
+                            "type": "string",
+                            "enum": [
+                              "playing",
+                              "completed",
+                              "stopped",
+                              "cancelled"
+                            ]
+                          },
+                          "sounds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "pauses": {
+                            "type": [
+                              "array",
+                              "null"
+                            ],
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "beforeMs": {
+                                  "type": "integer"
+                                },
+                                "afterMs": {
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "beforeMs",
+                                "afterMs"
+                              ]
+                            }
+                          },
+                          "title": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "circuit": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "value": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "start",
+                          "end",
+                          "result",
+                          "sounds"
+                        ]
+                      },
+                      "b": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "start": {
+                            "type": "number"
+                          },
+                          "end": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "result": {
+                            "type": "string",
+                            "enum": [
+                              "playing",
+                              "completed",
+                              "stopped",
+                              "cancelled"
+                            ]
+                          },
+                          "sounds": {
+                            "$ref": "#/properties/announcements/items/properties/steps/items/properties/a/properties/sounds",
+                            "items": {}
+                          },
+                          "pauses": {
+                            "$ref": "#/properties/announcements/items/properties/steps/items/properties/a/properties/pauses",
+                            "items": {}
+                          },
+                          "title": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "circuit": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "value": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "start",
+                          "end",
+                          "result",
+                          "sounds"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "a",
+                      "b"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "channel",
+                "queue",
+                "result",
+                "countA",
+                "countB",
+                "steps"
+              ]
+            }
+          },
+          "truncatedAnnouncements": {
+            "description": "Announcement sequences whose steps were cut to maxSteps, as \"line-address channel N\" or \"line-address queue NAME\".",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -3441,7 +3682,10 @@
           "onlyA",
           "onlyB",
           "boards",
-          "truncatedBoards"
+          "truncatedBoards",
+          "announcementCounts",
+          "announcements",
+          "truncatedAnnouncements"
         ]
       },
       "annotations": {

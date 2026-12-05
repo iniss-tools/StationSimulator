@@ -19,6 +19,22 @@ public static class BoardText
     /// <summary>Predpona riadku s pohyblivym textom.</summary>
     public const string MovingPrefix = "» ";
 
+    /// <summary>
+    /// Text na porovnanie zaznamov: ako <see cref="Rows" />, ale bez rozhlasu - hlasenia sa porovnavaju samostatne
+    /// (<see cref="RecordingTimeline.Analyze" />). Ustredna AK Signal je len riadok svetla, rozhlas vzdialeneho INISSu
+    /// nema ziadny text.
+    /// </summary>
+    public static IReadOnlyList<string> ComparisonRows(SimBoard board)
+    {
+        ArgumentNullException.ThrowIfNull(board);
+        return board.Display switch
+        {
+            AkSignalDisplay akSignal => [Light(akSignal)],
+            RemoteAudioDisplay => [],
+            _ => Rows(board)
+        };
+    }
+
     public static IReadOnlyList<string> Rows(SimBoard board)
     {
         ArgumentNullException.ThrowIfNull(board);
@@ -38,16 +54,7 @@ public static class BoardText
     /// <summary>Ustredna AK Signal: riadok svetla a riadok kazdeho hrajuceho kanala rozhlasu.</summary>
     private static List<string> AkSignal(AkSignalDisplay display)
     {
-        var light = new List<string> { "LIGHT" };
-        if (display.Manual)
-            light.Add("MAN");
-        if (display.AutoMode)
-            light.Add("AUTO");
-        if (display.Dark)
-            light.Add("DARK");
-        light.Add(display.IsLightOn ? "ON" : "OFF");
-
-        var text = new List<string> { string.Join(" ", light) };
+        var text = new List<string> { Light(display) };
         for (var channel = 0; channel <= 2; channel++)
         {
             if (display.Playing(channel) is not { } playing)
@@ -57,6 +64,20 @@ public static class BoardText
         }
 
         return text;
+    }
+
+    /// <summary>Riadok svetla ustredne: <c>LIGHT MAN AUTO DARK ON</c>.</summary>
+    private static string Light(AkSignalDisplay display)
+    {
+        var light = new List<string> { "LIGHT" };
+        if (display.Manual)
+            light.Add("MAN");
+        if (display.AutoMode)
+            light.Add("AUTO");
+        if (display.Dark)
+            light.Add("DARK");
+        light.Add(display.IsLightOn ? "ON" : "OFF");
+        return string.Join(" ", light);
     }
 
     /// <summary>Rozhlas vzdialeneho INISSu: riadok kazdej fronty - vypnuta, volna alebo nahravky hrajuceho hlasenia.</summary>

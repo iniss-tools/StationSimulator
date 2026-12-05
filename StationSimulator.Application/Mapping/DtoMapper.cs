@@ -74,6 +74,20 @@ public static partial class DtoMapper
         return new BoardStateDto(state.Time, state.Settled, state.Rows);
     }
 
+    /// <summary>Hlasenie v zazname (porovnanie).</summary>
+    public static RecordedAnnouncementDto ToDto(RecordedAnnouncement recorded)
+    {
+        ArgumentNullException.ThrowIfNull(recorded);
+        var announcement = recorded.Announcement;
+        return new RecordedAnnouncementDto(recorded.Start, recorded.End, ToDto(announcement.Result), announcement.Sounds.ToArray())
+        {
+            Pauses = announcement.Pauses?.Select(p => new SoundPauseDto(p.Before, p.After)).ToArray(),
+            Title = announcement.Title,
+            Circuit = announcement.Circuit,
+            Value = announcement.Value
+        };
+    }
+
     /// <summary>Co tabula ukazuje ako text; zhasnuta (vypadok napajania) neukazuje nic.</summary>
     public static BoardTextDto ToTextDto(SimBoard board)
     {
@@ -283,14 +297,16 @@ public static partial class DtoMapper
         };
     }
 
+    private static Contracts.Display.AnnouncementResult ToDto(Core.Boards.Announcements.AnnouncementResult result) => result switch
+    {
+        Core.Boards.Announcements.AnnouncementResult.Completed => Contracts.Display.AnnouncementResult.Completed,
+        Core.Boards.Announcements.AnnouncementResult.Stopped => Contracts.Display.AnnouncementResult.Stopped,
+        Core.Boards.Announcements.AnnouncementResult.Cancelled => Contracts.Display.AnnouncementResult.Cancelled,
+        _ => Contracts.Display.AnnouncementResult.Playing
+    };
+
     private static AnnouncementDto ToDto(Announcement announcement) =>
-        new(announcement.Id, announcement.Channel, announcement.Sounds.ToArray(), announcement.StartedAt, announcement.Result switch
-        {
-            Core.Boards.Announcements.AnnouncementResult.Completed => Contracts.Display.AnnouncementResult.Completed,
-            Core.Boards.Announcements.AnnouncementResult.Stopped => Contracts.Display.AnnouncementResult.Stopped,
-            Core.Boards.Announcements.AnnouncementResult.Cancelled => Contracts.Display.AnnouncementResult.Cancelled,
-            _ => Contracts.Display.AnnouncementResult.Playing
-        })
+        new(announcement.Id, announcement.Channel, announcement.Sounds.ToArray(), announcement.StartedAt, ToDto(announcement.Result))
         {
             Pauses = announcement.Pauses?.Select(p => new SoundPauseDto(p.Before, p.After)).ToArray(),
             Title = announcement.Title,

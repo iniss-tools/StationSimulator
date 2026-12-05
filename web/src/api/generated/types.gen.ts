@@ -120,6 +120,17 @@ export type AmplifierDto = {
     lastCommand: null | number;
 };
 
+export type AnnouncementComparisonDto = {
+    id: string;
+    name: string;
+    channel: number;
+    queue: null | string;
+    result: BoardDifference;
+    countA: number;
+    countB: number;
+    steps: Array<AnnouncementStepDto>;
+};
+
 export type AnnouncementDto = {
     id: number;
     channel: number;
@@ -149,6 +160,12 @@ export type AnnouncementHistoryDto = {
 };
 
 export type AnnouncementResult = 'playing' | 'completed' | 'stopped' | 'cancelled';
+
+export type AnnouncementStepDto = {
+    kind: ComparisonStepKind;
+    a: null | RecordedAnnouncementDto;
+    b: null | RecordedAnnouncementDto;
+};
 
 export type ApiProblem = {
     type?: null | string;
@@ -929,6 +946,17 @@ export type PostgresSettingsRequest = {
     options: string;
 };
 
+export type RecordedAnnouncementDto = {
+    start: number;
+    end: null | number;
+    result: AnnouncementResult;
+    sounds: Array<string>;
+    pauses: null | Array<SoundPauseDto>;
+    title: null | string;
+    circuit: null | string;
+    value: null | number;
+};
+
 export type RecorderStatusDto = {
     recording: boolean;
     name: null | string;
@@ -946,6 +974,7 @@ export type RecordingComparisonDto = {
     a: RecordingSideDto;
     b: RecordingSideDto;
     boards: Array<BoardComparisonDto>;
+    announcements: Array<AnnouncementComparisonDto>;
 };
 
 export type RecordingInfoDto = {

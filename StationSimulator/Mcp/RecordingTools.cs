@@ -31,21 +31,22 @@ public static class RecordingTools
         (await handler.Handle(new GetRecordingsQuery(), cancellationToken)).ValueOrThrow();
 
     [McpServerTool(Name = "compare_recordings", Title = "Compare recordings", ReadOnly = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Compares what the boards showed in two recordings, e.g. before and after a timetable change. Recordings are replayed without waiting; "
-                 + "each board becomes a sequence of states (changes within 1 s are one state) and the sequences of A and B are aligned.")]
+    [Description("Compares what the boards showed and what was announced in two recordings, e.g. before and after a timetable or announcement script change. "
+                 + "Recordings are replayed without waiting; each board becomes a sequence of states (changes within 1 s are one state), each channel of "
+                 + "an AK Signal controller and each queue of a remote INISS a sequence of announcements, and the sequences of A and B are aligned.")]
     [Authorize(Policy = Permissions.SimulatorView)]
     public static async Task<ComparisonResult> CompareRecordings(
         IQueryHandler<CompareRecordingsQuery, RecordingComparisonDto> handler,
         [Description("Name of the first recording (e.g. before the change).")] string a,
         [Description("Name of the second recording (e.g. after the change).")] string b,
-        [Description("Only this board (id \"line-address\").")] string? board = null,
-        [Description("Leave out boards and steps that are the same in both recordings.")] bool onlyDifferences = true,
-        [Description("Maximum number of steps per board (1-500).")] int maxSteps = 50,
+        [Description("Only this board or announcement device (id \"line-address\").")] string? board = null,
+        [Description("Leave out boards, announcement sequences and steps that are the same in both recordings.")] bool onlyDifferences = true,
+        [Description("Maximum number of steps per board or announcement sequence (1-500).")] int maxSteps = 50,
         CancellationToken cancellationToken = default)
     {
         McpResults.CheckLimit(maxSteps, MaxSteps, "recording.maxSteps");
         var comparison = (await handler.Handle(new CompareRecordingsQuery(a, b), cancellationToken)).ValueOrThrow();
-        if (board is not null && comparison.Boards.All(c => c.Id != board))
+        if (board is not null && comparison.Boards.All(c => c.Id != board) && comparison.Announcements.All(c => c.Id != board))
             throw new McpException($"recording.boardNotFound: Board '{board}' is in neither recording.");
         return McpMapper.ToComparison(comparison, board, onlyDifferences, maxSteps);
     }

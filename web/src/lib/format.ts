@@ -14,6 +14,11 @@ export function formatDateTimeParts(value: string | null | undefined): [date: st
   return [date.toLocaleDateString(locale(), { dateStyle: "short" }), date.toLocaleTimeString(locale(), { timeStyle: "medium" })];
 }
 
+/** Cas dna `seconds` s po case `start` (napr. udalost v zazname od jeho zaciatku). */
+export function formatTimeAfter(start: string, seconds: number): string {
+  return new Date(Date.parse(start) + seconds * 1000).toLocaleTimeString(locale());
+}
+
 const AGO_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["second", 60],
   ["minute", 60],

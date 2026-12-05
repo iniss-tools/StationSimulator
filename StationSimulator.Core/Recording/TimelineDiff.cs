@@ -1,8 +1,8 @@
 namespace StationSimulator.Core.Recording;
 
 /// <summary>
-/// Porovnanie postupnosti stavov tabule dvoch zaznamov ako <c>diff</c> (Myers): na case nezalezi, len na poradi, takze
-/// zaznamy mozu zacat inokedy. Susedne odobrane a pridane stavy sa sparuju ako zmenene.
+/// Porovnanie postupnosti dvoch zaznamov (stavy tabule, hlasenia kanala alebo fronty) ako <c>diff</c> (Myers): na case
+/// nezalezi, len na poradi, takze zaznamy mozu zacat inokedy. Susedne odobrane a pridane polozky sa sparuju ako zmenene.
 /// </summary>
 public static class TimelineDiff
 {
@@ -16,13 +16,18 @@ public static class TimelineDiff
         Insert
     }
 
-    public static IReadOnlyList<DiffStep> Compare(IReadOnlyList<BoardState> a, IReadOnlyList<BoardState> b)
+    /// <summary>Porovnanie stavov tabule podla textu (<see cref="BoardState.Key" />).</summary>
+    public static IReadOnlyList<DiffStep<BoardState>> Compare(IReadOnlyList<BoardState> a, IReadOnlyList<BoardState> b) => Compare(a, b, s => s.Key);
+
+    /// <summary>Porovnanie postupnosti podla kluca polozky <paramref name="key" />.</summary>
+    public static IReadOnlyList<DiffStep<T>> Compare<T>(IReadOnlyList<T> a, IReadOnlyList<T> b, Func<T, string> key) where T : class
     {
         ArgumentNullException.ThrowIfNull(a);
         ArgumentNullException.ThrowIfNull(b);
+        ArgumentNullException.ThrowIfNull(key);
         var ids = new Dictionary<string, int>(StringComparer.Ordinal);
-        var x = a.Select(s => Id(ids, s.Key)).ToArray();
-        var y = b.Select(s => Id(ids, s.Key)).ToArray();
+        var x = a.Select(s => Id(ids, key(s))).ToArray();
+        var y = b.Select(s => Id(ids, key(s))).ToArray();
 
         // spolocny zaciatok a koniec netreba hladat
         var prefix = 0;
@@ -32,16 +37,16 @@ public static class TimelineDiff
         while (suffix < x.Length - prefix && suffix < y.Length - prefix && x[x.Length - 1 - suffix] == y[y.Length - 1 - suffix])
             suffix++;
 
-        var steps = new List<DiffStep>();
+        var steps = new List<DiffStep<T>>();
         for (var i = 0; i < prefix; i++)
-            steps.Add(new DiffStep(DiffKind.Same, a[i], b[i]));
+            steps.Add(new DiffStep<T>(DiffKind.Same, a[i], b[i]));
 
         var middleA = x[prefix..(x.Length - suffix)];
         var middleB = y[prefix..(y.Length - suffix)];
         var ops = Myers(middleA, middleB)
                   ?? [.. Enumerable.Range(0, middleA.Length).Select(i => (Op.Delete, i, -1)), .. Enumerable.Range(0, middleB.Length).Select(j => (Op.Insert, -1, j))];
-        var removed = new List<BoardState>();
-        var added = new List<BoardState>();
+        var removed = new List<T>();
+        var added = new List<T>();
         foreach (var (op, i, j) in ops)
         {
             switch (op)
@@ -54,14 +59,14 @@ public static class TimelineDiff
                     break;
                 default:
                     Flush(steps, removed, added);
-                    steps.Add(new DiffStep(DiffKind.Same, a[prefix + i], b[prefix + j]));
+                    steps.Add(new DiffStep<T>(DiffKind.Same, a[prefix + i], b[prefix + j]));
                     break;
             }
         }
 
         Flush(steps, removed, added);
         for (var i = 0; i < suffix; i++)
-            steps.Add(new DiffStep(DiffKind.Same, a[x.Length - suffix + i], b[y.Length - suffix + i]));
+            steps.Add(new DiffStep<T>(DiffKind.Same, a[x.Length - suffix + i], b[y.Length - suffix + i]));
         return steps;
     }
 
@@ -72,14 +77,14 @@ public static class TimelineDiff
         return id;
     }
 
-    /// <summary>Odobrane a pridane stavy medzi dvoma rovnakymi: najprv dvojice zmenenych, potom zvysok.</summary>
-    private static void Flush(List<DiffStep> steps, List<BoardState> removed, List<BoardState> added)
+    /// <summary>Odobrane a pridane polozky medzi dvoma rovnakymi: najprv dvojice zmenenych, potom zvysok.</summary>
+    private static void Flush<T>(List<DiffStep<T>> steps, List<T> removed, List<T> added) where T : class
     {
         var pairs = Math.Min(removed.Count, added.Count);
         for (var i = 0; i < pairs; i++)
-            steps.Add(new DiffStep(DiffKind.Changed, removed[i], added[i]));
-        steps.AddRange(removed.Skip(pairs).Select(s => new DiffStep(DiffKind.Removed, s, null)));
-        steps.AddRange(added.Skip(pairs).Select(s => new DiffStep(DiffKind.Added, null, s)));
+            steps.Add(new DiffStep<T>(DiffKind.Changed, removed[i], added[i]));
+        steps.AddRange(removed.Skip(pairs).Select(s => new DiffStep<T>(DiffKind.Removed, s, null)));
+        steps.AddRange(added.Skip(pairs).Select(s => new DiffStep<T>(DiffKind.Added, null, s)));
         removed.Clear();
         added.Clear();
     }

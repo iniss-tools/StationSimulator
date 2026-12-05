@@ -1,5 +1,6 @@
-// Porovnanie dvoch zaznamov: co INISS ukazoval na tabuliach pred zmenou grafikonu a po nej - postupnosti textu kazdej
-// tabule porovnane ako diff (na case nezalezi, len na poradi); hociktory stav sa da ukazat ako tabula.
+// Porovnanie dvoch zaznamov: co INISS ukazoval na tabuliach a hlasil rozhlasom pred zmenou grafikonu a po nej -
+// postupnosti textu kazdej tabule a hlaseni kazdeho kanala ci fronty porovnane ako diff (na case nezalezi, len na
+// poradi); hociktory stav tabule sa da ukazat ako tabula.
 import { useMemo, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -19,7 +20,7 @@ import { CheckField } from "@/components/common/form-field";
 import { FormDialog } from "@/components/common/form-dialog";
 import { OptionSelect } from "@/components/common/option-select";
 import { PageHeader } from "@/components/common/page-header";
-import { StatusBadge, type Tone } from "@/components/common/status-badge";
+import { StatusBadge } from "@/components/common/status-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,9 +28,22 @@ import { Spinner } from "@/components/ui/spinner";
 import { BoardView } from "@/features/boards/BoardView";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
-import { changedRows, clockTime, elapsed, groupSteps } from "./compare";
+import { formatTimeAfter } from "@/lib/format";
+import { AnnouncementSection } from "./AnnouncementComparison";
+import { changedRows, elapsed, elapsedSpan, groupSteps, RESULT_TONES } from "./compare";
 
-const TONES: Record<BoardDifference, Tone> = { same: "ok", different: "bad", onlyA: "wait", onlyB: "wait" };
+/** Pocty podla vysledku: odlisne, len v A, len v B, rovnake. */
+function ResultCounts({ results }: { results: BoardDifference[] }) {
+  const count = (result: BoardDifference) => results.filter((x) => x === result).length;
+  return (
+    <>
+      <StatusBadge tone="bad">{t("compare.count.different", { count: count("different") })}</StatusBadge>
+      <StatusBadge tone="wait">{t("compare.count.onlyA", { count: count("onlyA") })}</StatusBadge>
+      <StatusBadge tone="wait">{t("compare.count.onlyB", { count: count("onlyB") })}</StatusBadge>
+      <StatusBadge tone="ok">{t("compare.count.same", { count: count("same") })}</StatusBadge>
+    </>
+  );
+}
 
 /** Stav tabule na zobrazenie: zaznam, tabula a cas. */
 interface Shown {
@@ -45,7 +59,7 @@ function Snapshot({ side, state, board }: { side: RecordingSideDto; state: Board
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <span className="text-sm font-medium">
-        {side.name} · {elapsed(state.time)} ({clockTime(side.created, state.time)})
+        {side.name} · {elapsed(state.time)} ({formatTimeAfter(side.created, state.time)})
       </span>
       {query.data ? <BoardView board={query.data} /> : query.error ? <p className="text-sm text-destructive">{errorText(query.error)}</p> : <Spinner />}
     </div>
@@ -81,7 +95,7 @@ function StateCell({
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <span title={clockTime(side.created, state.time)}>{elapsed(state.time)}</span>
+        <span title={formatTimeAfter(side.created, state.time)}>{elapsed(state.time)}</span>
         <Button variant="ghost" size="icon-xs" title={t("compare.show")} onClick={onShow}>
           <Eye />
         </Button>
@@ -124,7 +138,7 @@ function BoardSection({ board, a, b, onShow }: { board: BoardComparisonDto; a: R
           {open ? <ChevronDown className="size-4 shrink-0" /> : <ChevronRight className="size-4 shrink-0" />}
           <CardTitle className="min-w-0 truncate">{board.name || t("compare.board", { id: board.id })}</CardTitle>
           <span className="text-sm text-muted-foreground">{board.id}</span>
-          <StatusBadge tone={TONES[board.result]}>{t(`compare.result.${board.result}`)}</StatusBadge>
+          <StatusBadge tone={RESULT_TONES[board.result]}>{t(`compare.result.${board.result}`)}</StatusBadge>
           <span className="ml-auto text-xs text-muted-foreground">{t("compare.states", { a: board.statesA, b: board.statesB })}</span>
         </button>
       </CardHeader>
@@ -145,8 +159,8 @@ function BoardSection({ board, a, b, onShow }: { board: BoardComparisonDto; a: R
                     {isOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
                     {t("compare.sameRun", {
                       count: group.steps.length,
-                      a: `${elapsed(first.a!.time)}–${elapsed(last.a!.time)}`,
-                      b: `${elapsed(first.b!.time)}–${elapsed(last.b!.time)}`,
+                      a: elapsedSpan(first.a!.time, last.a!.time),
+                      b: elapsedSpan(first.b!.time, last.b!.time),
                     })}
                   </button>
                   {isOpen &&
@@ -189,7 +203,7 @@ export function ComparePage() {
   const choose = (next: { a?: string; b?: string }) => void navigate({ to: "/recordings/compare", search: { a: next.a ?? a, b: next.b ?? b } });
   const data = comparison.data;
   const boards = data?.boards.filter((x) => !onlyDifferent || x.result !== "same") ?? [];
-  const counts = (result: BoardDifference) => data?.boards.filter((x) => x.result === result).length ?? 0;
+  const announcements = data?.announcements.filter((x) => !onlyDifferent || x.result !== "same") ?? [];
   const options = [{ value: "", label: t("compare.choose") }, ...names.map((n) => ({ value: n, label: n }))];
 
   return (
@@ -225,10 +239,7 @@ export function ComparePage() {
       {data && ready && (
         <>
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <StatusBadge tone="bad">{t("compare.count.different", { count: counts("different") })}</StatusBadge>
-            <StatusBadge tone="wait">{t("compare.count.onlyA", { count: counts("onlyA") })}</StatusBadge>
-            <StatusBadge tone="wait">{t("compare.count.onlyB", { count: counts("onlyB") })}</StatusBadge>
-            <StatusBadge tone="ok">{t("compare.count.same", { count: counts("same") })}</StatusBadge>
+            <ResultCounts results={data.boards.map((x) => x.result)} />
             <CheckField className="ml-auto w-auto" label={t("compare.onlyDifferent")} checked={onlyDifferent} onCheckedChange={setOnlyDifferent} />
           </div>
           {boards.length === 0 && <p className="text-sm text-muted-foreground">{t(data.boards.length === 0 ? "compare.noBoards" : "compare.allSame")}</p>}
@@ -237,6 +248,23 @@ export function ComparePage() {
               <BoardSection key={board.id} board={board} a={data.a} b={data.b} onShow={setShown} />
             ))}
           </div>
+          {data.announcements.length > 0 && (
+            <section className="mt-8 flex flex-col gap-4" aria-labelledby="compare-announcements">
+              <div className="flex flex-col gap-1">
+                <h2 id="compare-announcements" className="text-lg font-semibold">
+                  {t("compare.announcements")}
+                </h2>
+                <p className="text-sm text-muted-foreground">{t("compare.announcements.hint")}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <ResultCounts results={data.announcements.map((x) => x.result)} />
+              </div>
+              {announcements.length === 0 && <p className="text-sm text-muted-foreground">{t("compare.announcements.allSame")}</p>}
+              {announcements.map((sequence) => (
+                <AnnouncementSection key={`${sequence.id}/${sequence.channel}/${sequence.queue ?? ""}`} sequence={sequence} a={data.a} b={data.b} />
+              ))}
+            </section>
+          )}
         </>
       )}
       {shown && <SnapshotDialog shown={shown} onClose={() => setShown(null)} />}

@@ -2,6 +2,7 @@ using ModelContextProtocol;
 using StationSimulator.Application.Abstractions.Results;
 using StationSimulator.Application.Mapping;
 using StationSimulator.Contracts.Boards;
+using StationSimulator.Contracts.Display;
 using StationSimulator.Contracts.Frames;
 using StationSimulator.Contracts.Lines;
 using StationSimulator.Contracts.Recordings;
@@ -11,6 +12,7 @@ using StationSimulator.Contracts.Statistics;
 using StationSimulator.Core.Boards;
 using StationSimulator.Core.Simulation;
 using StationSimulator.Mcp;
+using StationSimulator.Mcp.Results;
 using FaultKind = StationSimulator.Contracts.Boards.FaultKind;
 
 namespace StationSimulator.Tests.Mcp;
@@ -173,6 +175,41 @@ public sealed class McpMapperTests
         Assert.HasCount(2, one.Boards[0].Steps);
         CollectionAssert.AreEqual(new[] { "1-2" }, one.TruncatedBoards.ToArray());
         Assert.IsEmpty(differences.TruncatedBoards);
+    }
+
+    private static AnnouncementStepDto Announcement(ComparisonStepKind kind)
+    {
+        var a = new RecordedAnnouncementDto(0, 2, AnnouncementResult.Completed, ["a"]);
+        return new AnnouncementStepDto(kind, kind == ComparisonStepKind.Added ? null : a, kind == ComparisonStepKind.Removed ? null : a with { Sounds = ["b"] });
+    }
+
+    [TestMethod]
+    public void Porovnanie_HlaseniaPoctyFilterAKroky()
+    {
+        var side = new RecordingSideDto("a", DateTimeOffset.UnixEpoch, 10, null);
+        var comparison = new RecordingComparisonDto(side, side with { Name = "b" }, [new BoardComparisonDto("1-1", "", BoardDifference.Same, 1, 1, [Step(ComparisonStepKind.Same)])])
+        {
+            Announcements =
+            [
+                new AnnouncementComparisonDto("4-0", "Rozhlas", 0, "Hala", BoardDifference.Different, 3, 3,
+                    [Announcement(ComparisonStepKind.Same), Announcement(ComparisonStepKind.Changed), Announcement(ComparisonStepKind.Added)]),
+                new AnnouncementComparisonDto("4-0", "Rozhlas", 0, "Peron", BoardDifference.Same, 1, 1, [Announcement(ComparisonStepKind.Same)]),
+                new AnnouncementComparisonDto("7-0", "Ustredna", 2, null, BoardDifference.OnlyB, 0, 1, [Announcement(ComparisonStepKind.Added)])
+            ]
+        };
+
+        var differences = McpMapper.ToComparison(comparison, null, true, 50);
+        var device = McpMapper.ToComparison(comparison, "4-0", false, 1);
+
+        Assert.AreEqual(new ComparisonCounts(1, 1, 0, 1), differences.AnnouncementCounts);
+        CollectionAssert.AreEqual(new[] { "Hala", null }, differences.Announcements.Select(a => a.Queue).ToArray());
+        Assert.HasCount(2, differences.Announcements[0].Steps);
+        Assert.IsEmpty(differences.TruncatedAnnouncements);
+        // tabula s inym id sa vynecha, hlasenia zariadenia ostanu aj rovnake; skratene po fronte
+        Assert.IsEmpty(device.Boards);
+        CollectionAssert.AreEqual(new[] { "Hala", "Peron" }, device.Announcements.Select(a => a.Queue).ToArray());
+        CollectionAssert.AreEqual(new[] { "4-0 queue Hala" }, device.TruncatedAnnouncements.ToArray());
+        Assert.AreEqual("7-0 channel 2", McpMapper.ToComparison(comparison, "7-0", false, 0).TruncatedAnnouncements.Single());
     }
 
     [TestMethod]

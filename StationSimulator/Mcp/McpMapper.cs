@@ -64,8 +64,9 @@ public static class McpMapper
     }
 
     /// <summary>
-    /// Porovnanie zaznamov: pocty podla vysledku zo vsetkych tabul, zoznam len vybranej tabule a pri
-    /// <paramref name="onlyDifferences" /> bez rovnakych tabul a krokov; kroky tabule najviac <paramref name="maxSteps" />.
+    /// Porovnanie zaznamov: pocty podla vysledku zo vsetkych tabul a postupnosti hlaseni, zoznam len vybranej tabule
+    /// (zariadenia) a pri <paramref name="onlyDifferences" /> bez rovnakych tabul, postupnosti a krokov; kroky najviac
+    /// <paramref name="maxSteps" />.
     /// </summary>
     public static ComparisonResult ToComparison(RecordingComparisonDto comparison, string? board, bool onlyDifferences, int maxSteps)
     {
@@ -82,8 +83,25 @@ public static class McpMapper
                 truncated.Add(b.Id);
                 return b with { Steps = steps.Take(maxSteps).ToList() };
             }).ToList();
+
+        var announcementCounts = comparison.Announcements.CountBy(a => a.Result).ToDictionary();
+        var truncatedAnnouncements = new List<string>();
+        var announcements = comparison.Announcements
+            .Where(a => (board is null || a.Id == board) && (!onlyDifferences || a.Result != BoardDifference.Same))
+            .Select(a =>
+            {
+                var steps = onlyDifferences ? a.Steps.Where(s => s.Kind != ComparisonStepKind.Same).ToList() : a.Steps;
+                if (steps.Count <= maxSteps)
+                    return a with { Steps = steps };
+                truncatedAnnouncements.Add(a.Queue is { } queue ? $"{a.Id} queue {queue}" : $"{a.Id} channel {a.Channel.ToString(CultureInfo.InvariantCulture)}");
+                return a with { Steps = steps.Take(maxSteps).ToList() };
+            }).ToList();
+
         return new ComparisonResult(comparison.A, comparison.B, counts.GetValueOrDefault(BoardDifference.Same), counts.GetValueOrDefault(BoardDifference.Different),
-            counts.GetValueOrDefault(BoardDifference.OnlyA), counts.GetValueOrDefault(BoardDifference.OnlyB), boards, truncated);
+            counts.GetValueOrDefault(BoardDifference.OnlyA), counts.GetValueOrDefault(BoardDifference.OnlyB), boards, truncated,
+            new ComparisonCounts(announcementCounts.GetValueOrDefault(BoardDifference.Same), announcementCounts.GetValueOrDefault(BoardDifference.Different),
+                announcementCounts.GetValueOrDefault(BoardDifference.OnlyA), announcementCounts.GetValueOrDefault(BoardDifference.OnlyB)),
+            announcements, truncatedAnnouncements);
     }
 
     /// <summary>Stavy tabule v zazname: v case <paramref name="time" /> (posledny stav, ktory vtedy uz platil) alebo prvych <paramref name="limit" />.</summary>
