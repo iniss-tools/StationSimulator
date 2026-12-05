@@ -57,6 +57,7 @@ export function boardConfig(board: BoardDto): SetBoardRequest {
     design: board.design,
     fault: board.fault,
     secondAddress: board.secondAddress,
+    station: board.station,
   };
 }
 

@@ -16,6 +16,7 @@ import {
   type AccessKeyCreatedDto,
   type AccessKeyKind,
 } from "@/api";
+import { useStations } from "@/app/station-choice";
 import { CopyButton } from "@/components/common/copy-button";
 import { FormDialog } from "@/components/common/form-dialog";
 import { FormField } from "@/components/common/form-field";
@@ -25,6 +26,7 @@ import { FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { t, type TextKey } from "@/i18n";
 import { roleSummary, useRoles } from "@/features/roles/roles";
+import { hasStationChoice } from "@/lib/stations";
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -86,6 +88,7 @@ export function NewKeyDialog({ onClose }: { onClose: (created: AccessKeyCreatedD
 
 export function CreatedKeyDialog({ created, onClose }: { created: AccessKeyCreatedDto; onClose: () => void }) {
   const live = useSimulatorState();
+  const stations = useStations();
   const device = created.key.kind === "device";
   const virtual = useQuery({ ...getVirtualOverviewOptions(), enabled: device }).data?.boards ?? [];
   const schemas = useQuery({ ...getStationSchemasOptions(), enabled: device }).data ?? [];
@@ -111,6 +114,8 @@ export function CreatedKeyDialog({ created, onClose }: { created: AccessKeyCreat
     ...virtual.map((b) => ({ value: `#/virtual/${b.id}`, label: t("keys.page.virtual", { id: b.id, name: b.name }) })),
     ...schemas.map((s) => ({ value: `#/plan/${s.id}`, label: t("keys.page.plan", { name: s.name }) })),
     { value: "#/wall", label: t("keys.page.wall") },
+    // tabule jednej stanice servera INISS2
+    ...(hasStationChoice(stations) ? stations.map((s) => ({ value: `#/wall?station=${s.number}`, label: t("keys.page.wallStation", { name: s.name }) })) : []),
     ...live.boards.map((b) => ({ value: `#/view/${b.id}`, label: t("keys.page.board", { name: b.name ? `${b.name} (${b.id})` : b.id }) })),
   ];
 

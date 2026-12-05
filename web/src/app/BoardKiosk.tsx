@@ -1,17 +1,27 @@
-// Tabula alebo vsetky tabule bez ovladania (#/view/<id>, #/wall) - pre televizor, tablet, druhu obrazovku.
+// Tabula alebo vsetky tabule bez ovladania (#/view/<id>, #/wall, #/wall?station=<cislo> = tabule jednej stanice)
+// - pre televizor, tablet, druhu obrazovku.
 import { useConnection, useSimulatorState } from "@/api";
 import { BoardView } from "@/features/boards/BoardView";
+import { stationName } from "@/lib/stations";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { KioskControls } from "./KioskControls";
 import { toggleFullscreen, useKiosk } from "./kiosk";
 
-export function BoardKiosk({ boardId }: { boardId: string | null }) {
+interface BoardKioskProps {
+  boardId: string | null;
+  /** Len zariadenia stanice (pri vsetkych tabuliach); null = vsetky. */
+  station?: number | null;
+}
+
+export function BoardKiosk({ boardId, station = null }: BoardKioskProps) {
   const live = useSimulatorState();
   const { connected } = useConnection();
-  const boards = boardId ? live.boards.filter((b) => b.id === boardId) : live.boards;
+  const boards = boardId ? live.boards.filter((b) => b.id === boardId) : live.boards.filter((b) => station === null || b.stations.includes(station));
   const board = boardId ? boards[0] : undefined;
-  const active = useKiosk(boardId ? `/view/${boardId}` : "/wall", board ? board.name || board.id : t("nav.wall"));
+  const view = boardId ? `/view/${boardId}` : station === null ? "/wall" : `/wall?station=${station}`;
+  const name = board ? board.name || board.id : station === null ? t("nav.wall") : stationName(live.stations, station);
+  const active = useKiosk(view, name);
   return (
     <div
       className={cn(boardId ? "h-dvh bg-black" : "flex min-h-dvh flex-col gap-[2vh] bg-black px-[2vw] py-[2vh]", !active && "cursor-none")}

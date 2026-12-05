@@ -14,6 +14,7 @@ import {
   type InissLineDto,
   type InissProblemDto,
   type InissTableDto,
+  type StationDto,
   type StationImportedDto,
 } from "@/api";
 import { CheckField } from "@/components/common/form-field";
@@ -25,8 +26,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { sortStations, stationName } from "@/lib/stations";
 import { cn } from "@/lib/utils";
-import { getLanguage, hasText, t, type TextKey } from "@/i18n";
+import { getLanguage, hasText, locale, t, type TextKey } from "@/i18n";
 import { useInissRedirect } from "./iniss-redirect";
 
 const SEVERITY_CLASS: Record<InissProblemDto["severity"], string> = {
@@ -58,13 +60,22 @@ function Controller({ controller }: { controller: InissControllerDto }) {
   );
 }
 
-function Tables({ tables, amplifiers, controllers }: { tables: InissTableDto[]; amplifiers: InissAmplifierDto[]; controllers: InissControllerDto[] }) {
+interface TablesProps {
+  tables: InissTableDto[];
+  amplifiers: InissAmplifierDto[];
+  controllers: InissControllerDto[];
+  /** Stanice servera INISS2 - pri viacerych sa pri tabuli ukaze jej stanica. */
+  stations: StationDto[];
+}
+
+function Tables({ tables, amplifiers, controllers, stations }: TablesProps) {
   if (tables.length === 0 && amplifiers.length === 0 && controllers.length === 0) return <span className="text-muted-foreground">–</span>;
   return (
     <div className="flex flex-col gap-0.5 whitespace-normal">
       {tables.map((table) => (
         <span key={`${table.grafikon}/${table.name}`} className={table.shown ? undefined : "text-muted-foreground"}>
           {t("iniss.table", { name: table.name, address: table.address, manufacturer: table.manufacturer || "?" })}
+          {stations.length > 1 && table.station !== null && <span className="text-xs text-muted-foreground"> · {stationName(stations, table.station)}</span>}
           {table.face && table.face.kind !== "other" && <span className="text-xs text-muted-foreground"> · {t(`iniss.kind.${table.face.kind}`)}</span>}
           {table.automatic && <span className="text-xs text-muted-foreground"> · {t("iniss.automatic")}</span>}
           {!table.shown && <span className="text-xs"> · {t("iniss.notShown")}</span>}
@@ -92,6 +103,8 @@ function importedText(result: StationImportedDto): string {
   ];
   if (result.virtualBoardsAdded > 0 || result.virtualBoardsKept > 0)
     parts.push(t("iniss.imported.virtual", { added: result.virtualBoardsAdded, kept: result.virtualBoardsKept }));
+  if (result.stationsAdded > 0 || result.stationsRemoved > 0)
+    parts.push(t("iniss.imported.stations", { added: result.stationsAdded, removed: result.stationsRemoved }));
   if (result.facesAssigned > 0) parts.push(t("iniss.imported.faces", { assigned: result.facesAssigned, added: result.facesAdded }));
   if (result.logFolder !== "none" && result.logFolder !== "watched") parts.push(t(`iniss.logFolder.${result.logFolder}` as TextKey));
   return parts.join(" ");
@@ -116,6 +129,7 @@ export function InissStationDialog({ onClose }: { onClose: () => void }) {
     },
   });
 
+  const stations = useMemo(() => sortStations(station?.stations ?? [], locale()), [station]);
   const columns = useMemo(
     () => [
       column.accessor((l) => l.number ?? 0, { id: "number", header: t("iniss.col.line"), cell: ({ row }) => row.original.number ?? "?" }),
@@ -137,7 +151,9 @@ export function InissStationDialog({ onClose }: { onClose: () => void }) {
       column.display({
         id: "tables",
         header: t("iniss.col.tables"),
-        cell: ({ row }) => <Tables tables={row.original.tables} amplifiers={row.original.amplifiers} controllers={row.original.controllers} />,
+        cell: ({ row }) => (
+          <Tables tables={row.original.tables} amplifiers={row.original.amplifiers} controllers={row.original.controllers} stations={stations} />
+        ),
       }),
       column.display({
         id: "state",
@@ -163,7 +179,7 @@ export function InissStationDialog({ onClose }: { onClose: () => void }) {
         },
       }),
     ],
-    [],
+    [stations],
   );
 
   const redirected = station?.lines.some((l) => l.originalPort) ?? false;
@@ -207,6 +223,12 @@ export function InissStationDialog({ onClose }: { onClose: () => void }) {
                 </dd>
                 <dt className="text-muted-foreground">{t("iniss.grafikons")}</dt>
                 <dd>{station.grafikons.length ? station.grafikons.join(", ") : "–"}</dd>
+                {station.iniss2 && (
+                  <>
+                    <dt className="text-muted-foreground">{t("iniss.stations")}</dt>
+                    <dd>{stations.length ? stations.map((s) => `${s.name} (${s.number})`).join(", ") : "–"}</dd>
+                  </>
+                )}
                 <dt className="text-muted-foreground">{t("iniss.virtual")}</dt>
                 <dd className="flex flex-wrap items-center gap-1">
                   <FolderOpen className="size-3.5 text-muted-foreground" />

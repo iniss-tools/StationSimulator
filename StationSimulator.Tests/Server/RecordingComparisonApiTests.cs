@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using StationSimulator.Contracts.Boards;
 using StationSimulator.Contracts.Display;
 using StationSimulator.Contracts.Recordings;
+using StationSimulator.Contracts.Station;
 using StationSimulator.Core.Protocols;
 using StationSimulator.Core.Protocols.Elen;
 using StationSimulator.Core.Protocols.Remote;
@@ -84,6 +85,27 @@ public sealed class RecordingComparisonApiTests
         Assert.IsEmpty(comparison.Announcements);
         Assert.AreEqual(HttpStatusCode.NotFound, (await client.GetAsync("/api/recordings/compare?a=pred&b=neexistuje")).StatusCode);
         Assert.AreEqual(HttpStatusCode.NotFound, (await client.GetAsync("/api/recordings/pred/boards/9-9?time=5")).StatusCode);
+    }
+
+    [TestMethod]
+    public async Task Porovnanie_LenZariadeniaStanice()
+    {
+        await using var server = SimulatorServer.Start();
+        using var client = server.Client();
+        await Upload(client, "pred", Recording((0, Row(3, 1, "Os 1234 Žilina")), (12, Row(5, 1, "Pokladňa"))));
+        await Upload(client, "po", Recording((3, Row(3, 1, "Os 1234 Žilina")), (15, Row(7, 1, "Nová"))));
+        // stanica podla zariadeni simulatora teraz - tabula 3-5 patri stanici, ostatne nie
+        var import = await client.PostAsJsonAsync("/api/station", new StationImportRequest([new StationLineDto(3, 4, 47013)],
+            [new StationBoardDto(3, 5, "ELEN10") { Station = 5400010 }, new StationBoardDto(3, 7, "ELEN10")])
+        {
+            Stations = [new StationDto(5400010, "Lipovec")]
+        });
+        Assert.AreEqual(HttpStatusCode.OK, import.StatusCode, await import.Content.ReadAsStringAsync());
+
+        var comparison = await client.GetFromJsonAsync<RecordingComparisonDto>("/api/recordings/compare?a=pred&b=po&station=5400010");
+
+        Assert.AreEqual("3-5", comparison!.Boards.Single().Id);
+        Assert.AreEqual(HttpStatusCode.NotFound, (await client.GetAsync("/api/recordings/compare?a=pred&b=po&station=5400020")).StatusCode);
     }
 
     [TestMethod]

@@ -26,4 +26,7 @@ public sealed record SetBoardRequest
 
     /// <summary>Druha adresa panelu; null = len jedna.</summary>
     public int? SecondAddress { get; init; }
+
+    /// <summary>Cislo stanice, ku ktorej tabula patri; null = bez stanice.</summary>
+    public int? Station { get; init; }
 }

@@ -319,6 +319,7 @@ export default async function demo() {
         face: b.face ?? null,
         lights: [],
         audio: [],
+        station: null,
       })),
       logFolder: null,
       xmlTables: [],
@@ -342,6 +343,7 @@ export default async function demo() {
           design: b.design,
           fault: b.fault,
           secondAddress: b.secondAddress,
+          station: b.station,
         } satisfies SetBoardRequest,
       });
       if (!response.ok()) throw new Error(`Pismo tabule ${b.id}: ${await response.text()}`);
@@ -360,6 +362,7 @@ export default async function demo() {
       design: lcd.design,
       fault: lcd.fault,
       secondAddress: lcd.secondAddress,
+      station: lcd.station,
     } satisfies SetBoardRequest,
   });
   if (!fontsSet.ok()) throw new Error(`Pisma tabule ${lcd.id}: ${await fontsSet.text()}`);

@@ -1,4 +1,5 @@
 // Schema stanice: vyber schemy, platno so zivym stavom zariadeni, hrajuce hlasenia a detail zariadenia po kliknuti.
+// Pri viacerych staniciach servera INISS2 len schemy stanice zvolenej v zahlavi.
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Download, Ellipsis, Image as ImageIcon, Map as MapIcon, Maximize, Pencil, Plus, Shapes, Trash2, Upload, Volume2 } from "lucide-react";
@@ -13,6 +14,7 @@ import {
   useCan,
   useSimulatorState,
 } from "@/api";
+import { useStation, useStations } from "@/app/station-choice";
 import { confirmAction } from "@/components/common/confirm";
 import { OptionSelect } from "@/components/common/option-select";
 import { PageHeader } from "@/components/common/page-header";
@@ -21,6 +23,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { t } from "@/i18n";
+import { hasStationChoice, stationName } from "@/lib/stations";
 import { NewSchemaDialog } from "./NewSchemaDialog";
 import { SchemaCanvas } from "./SchemaCanvas";
 import { SchemaDetail } from "./SchemaDetail";
@@ -34,7 +37,10 @@ export function SchemaPage() {
   const can = useCan();
   const edit = can(PERMISSIONS.schemas);
   const control = can(PERMISSIONS.boards);
-  const schemas = useQuery(getStationSchemasOptions()).data;
+  const all = useQuery(getStationSchemasOptions()).data;
+  const stations = useStations();
+  const station = useStation();
+  const schemas = all?.filter((s) => station === null || s.station === station);
   const [choice, setChoice] = useState(loadSchemaChoice);
   const [selected, setSelected] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
@@ -81,7 +87,11 @@ export function SchemaPage() {
           <OptionSelect
             value={schema?.id ?? null}
             onValueChange={choose}
-            options={schemas.map((s) => ({ value: s.id, label: s.name }))}
+            options={schemas.map((s) => ({
+              value: s.id,
+              // pri vsetkych staniciach aj stanica schemy
+              label: station === null && hasStationChoice(stations) && s.station !== null ? `${s.name} – ${stationName(stations, s.station)}` : s.name,
+            }))}
             ariaLabel={t("schema.select")}
             className="min-w-48"
           />

@@ -17,7 +17,10 @@ public sealed class GetStateQueryHandler(Simulator simulator, ISettingsStore set
             s.Boards.Select(DtoMapper.ToDto).ToArray(),
             Simulator.SupportedClasses.ToArray(),
             DtoMapper.Manufacturers,
-            DtoMapper.ToDto(current, database)));
+            DtoMapper.ToDto(current, database))
+        {
+            Stations = s.Stations.Select(DtoMapper.ToDto).ToArray()
+        });
         return Task.FromResult(Result.Success(state));
     }
 }

@@ -7,6 +7,9 @@ namespace StationSimulator.Contracts.Schemas;
 /// <param name="Elements">prvky odspodu - neskorsi prekryva skorsi</param>
 public sealed record StationSchemaRequest(string Name, int Width, int Height, IReadOnlyList<SchemaElementDto> Elements)
 {
+    /// <summary>Stanica servera INISS2, ktoru schema zobrazuje; null = bez stanice.</summary>
+    public int? Station { get; init; }
+
     /// <summary>Krytie obrazka pozadia 0-1 (obrazok sa nahrava zvlast cez PUT /api/schemas/{id}/background).</summary>
     public double BackgroundOpacity { get; init; } = 0.5;
 

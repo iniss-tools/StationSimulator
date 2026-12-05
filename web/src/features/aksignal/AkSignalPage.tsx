@@ -1,5 +1,5 @@
 // Ustredne AK Signal servera INISS2 (svetla nastupist, rozhlas a hlasenia, snimac tmy a stavy ustredne) a rozhlas
-// vzdialeneho INISSu 3.39 (fronty a hlasenia).
+// vzdialeneho INISSu 3.39 (fronty a hlasenia). Pri viacerych staniciach servera INISS2 len zariadenia zvolenej stanice.
 import { useState } from "react";
 import { Lightbulb } from "lucide-react";
 import { toast } from "sonner";
@@ -12,8 +12,10 @@ import {
   type AkSignalConditionsDto,
   type AkSignalDto,
   type BoardDto,
+  type StationDto,
   type TwilightMode,
 } from "@/api";
+import { useStation } from "@/app/station-choice";
 import { CheckField, FormField } from "@/components/common/form-field";
 import { OptionSelect } from "@/components/common/option-select";
 import { PageHeader } from "@/components/common/page-header";
@@ -23,6 +25,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Input } from "@/components/ui/input";
 import { useNow } from "@/hooks/use-now";
 import { locale, t, type TextKey } from "@/i18n";
+import { belongsTo, stationName } from "@/lib/stations";
 import { AmplifiersCard } from "./AmplifiersCard";
 import { AnnouncementList, PlayingAnnouncement } from "./AnnouncementList";
 import { HistoryTimeline } from "./HistoryTimeline";
@@ -177,7 +180,17 @@ function Audio({ board, state }: { board: BoardDto; state: AkSignalDto }) {
 }
 
 /** `lastReceived` = posledna sprava na linke - bezny dotaz servera stav ustredne nemeni, do prehliadaca ide len stav linky. */
-function ControllerCard({ board, control, lastReceived }: { board: BoardDto; control: boolean; lastReceived: string | null }) {
+function ControllerCard({
+  board,
+  control,
+  lastReceived,
+  stations,
+}: {
+  board: BoardDto;
+  control: boolean;
+  lastReceived: string | null;
+  stations: StationDto[];
+}) {
   const state = board.display.akSignal;
   const profile = akSignalProfile(board);
   const name = board.name || t("aksignal.unnamed", { address: board.address });
@@ -204,7 +217,13 @@ function ControllerCard({ board, control, lastReceived }: { board: BoardDto; con
                   {light.name}
                   <span className="text-xs text-muted-foreground">
                     {" "}
-                    · {t("aksignal.light.detail", { station: light.station, before: light.beforeArrival, after: light.afterDeparture, minOff: light.minOff })}
+                    ·{" "}
+                    {t("aksignal.light.detail", {
+                      station: stationName(stations, light.station),
+                      before: light.beforeArrival,
+                      after: light.afterDeparture,
+                      minOff: light.minOff,
+                    })}
                   </span>
                 </li>
               ))}
@@ -230,9 +249,11 @@ export function AkSignalPage() {
   const live = useSimulatorState();
   const can = useCan();
   const control = can(PERMISSIONS.boards);
-  const controllers = live.boards.filter((b) => b.display.family === "aksignal");
-  const remotes = live.boards.filter((b) => b.display.family === "remoteaudio");
-  const amplifiers = live.boards.filter((b) => b.display.family === "amplifier");
+  const station = useStation();
+  const boards = live.boards.filter((b) => belongsTo(b, station));
+  const controllers = boards.filter((b) => b.display.family === "aksignal");
+  const remotes = boards.filter((b) => b.display.family === "remoteaudio");
+  const amplifiers = boards.filter((b) => b.display.family === "amplifier");
   const devices = [...controllers, ...remotes];
   return (
     <>
@@ -255,6 +276,7 @@ export function AkSignalPage() {
               board={board}
               control={control}
               lastReceived={live.lines.find((l) => l.number === board.line)?.lastReceivedAt ?? null}
+              stations={live.stations}
             />
           ))}
           {remotes.map((board) => (

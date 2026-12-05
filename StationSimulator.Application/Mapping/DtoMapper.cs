@@ -63,8 +63,16 @@ public static partial class DtoMapper
         {
             SecondAddress = board.SecondAddress,
             Mismatch = board.Mismatch is { } m ? new ManufacturerMismatchDto(m.Evidence, m.Suggested.ToArray()) : null,
-            PoweredOff = board.PoweredOff
+            PoweredOff = board.PoweredOff,
+            Station = board.Station,
+            Stations = board.Stations.ToArray()
         };
+    }
+
+    public static StationDto ToDto(StationConfig station)
+    {
+        ArgumentNullException.ThrowIfNull(station);
+        return new StationDto(station.Number, station.Name) { Audio = station.Audio };
     }
 
     /// <summary>Stav tabule v zazname (porovnanie, casova os).</summary>
@@ -242,7 +250,10 @@ public static partial class DtoMapper
     {
         ArgumentNullException.ThrowIfNull(result);
         return new StationImportedDto(result.LinesAdded, result.LinesUpdated, result.BoardsAdded, result.BoardsKept,
-            result.UnsupportedLines.ToArray(), result.SkippedBoards.ToArray()) { FacesAssigned = result.FacesAssigned.Count };
+            result.UnsupportedLines.ToArray(), result.SkippedBoards.ToArray())
+        {
+            FacesAssigned = result.FacesAssigned.Count, StationsAdded = result.StationsAdded, StationsRemoved = result.StationsRemoved
+        };
     }
 
     /// <summary>Nastavenie servera; <paramref name="database" /> doplni popis databazy.</summary>

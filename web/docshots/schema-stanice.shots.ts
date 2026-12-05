@@ -75,7 +75,18 @@ function demoSchema(boards: BoardDto[]): StationSchemaRequest {
     // napis budovy nad nou - v budove by ho prekryli tabule haly
     element("text", 440, 6, 0, 0, { text: "Prijímacia budova", size: 16 }),
   ];
-  return { name: NAME, width: 1600, height: 800, elements, backgroundOpacity: 0.5, backgroundX: 0, backgroundY: 0, backgroundWidth: 0, backgroundHeight: 0 };
+  return {
+    name: NAME,
+    station: null,
+    width: 1600,
+    height: 800,
+    elements,
+    backgroundOpacity: 0.5,
+    backgroundX: 0,
+    backgroundY: 0,
+    backgroundWidth: 0,
+    backgroundHeight: 0,
+  };
 }
 
 /** Cisla prvkov ukazkovej schemy, na ktore snimky ukazuju (poradie v demoSchema). */

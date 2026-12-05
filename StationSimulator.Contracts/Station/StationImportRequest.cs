@@ -17,4 +17,10 @@ public sealed record StationImportRequest(IReadOnlyList<StationLineDto> Lines, I
 
     /// <summary>Celo z dat stanice dostanu aj tabule, ktore uz v simulatore su a celo nemaju.</summary>
     public bool FacesForExisting { get; init; }
+
+    /// <summary>
+    /// Stanice servera INISS2 - nahradia stanice simulatora a tabule z importu dostanu stanicu podla <see cref="StationBoardDto.Station" />.
+    /// Null = stanice sa nemenia (INISS 3.39, GVDEditor).
+    /// </summary>
+    public IReadOnlyList<StationDto>? Stations { get; init; }
 }

@@ -141,10 +141,10 @@ export function dropPosition(
   return [clamp(x - device.width / 2, canvasWidth - device.width), clamp(y - device.height / 2, canvasHeight - device.height)];
 }
 
-/** Zariadenia simulatora, ktore na scheme este nie su. */
-export function unplacedDevices(live: SchemaLive, elements: readonly SchemaElementDto[]): DeviceCandidate[] {
+/** Zariadenia simulatora (pri stanici schemy jej a bez stanice), ktore na scheme este nie su. */
+export function unplacedDevices(live: SchemaLive, elements: readonly SchemaElementDto[], station: number | null = null): DeviceCandidate[] {
   const placed = new Set(elements.filter((e) => isDevice(e.kind)).map(deviceKey));
-  return deviceCandidates(live).filter((d) => !placed.has(deviceKey(d)));
+  return deviceCandidates(live, station).filter((d) => !placed.has(deviceKey(d)));
 }
 
 /** Kopie prvkov s novymi cislami, posunute o (dx, dy) a odomknute - vlozenie zo schranky a duplikat. */

@@ -58,10 +58,41 @@ const FILES: Record<string, string> = {
   [join("Data", STATION, "PositionsDef.xml")]: `${HEADER}<POZICE><pos k="1" n="1" tabkolej="1" tabnast="I" /></POZICE>\r\n`,
 };
 
-/** Zapise server do `folder`, vrati cestu k programu a k suboru liniek. */
-export function writeIniss2Install(folder: string): { program: string; commLines: string } {
+const HORANY = join("2030", "02 Horany");
+
+/**
+ * Druha stanica Horany v tom istom grafikone (nazov zo suboru GV.stanice.XML) s tabulou na linke Lipovca a spolocna
+ * ustredna AK Signal: svetlo nastupista kazdej stanice na tej istej adrese. Audio linky a fronty oboch stanic su miesta
+ * udalosti v archive hlaseni.
+ */
+export const SECOND_STATION: Record<string, string> = {
+  [join("Data", "DirList.xml")]: `${HEADER}<DL><g n="2030"><i s="5400010" d="01 Lipovec" /><i s="5400020" d="02 Horany" /></g></DL>\r\n`,
+  [join("Data", "2030", "GV.stanice.XML")]: `${HEADER}<ST><s k="5400020" n="Horany zastávka" /></ST>\r\n`,
+  [join("Data", HORANY, "SR70.TXT")]: "5400020\r\n",
+  [join("Data", HORANY, "Tables.xml")]: `${HEADER}<TABLES>
+  <t k="Odjezdy" n="Odjezdy Horany" lin="Lipovec_Tabule" addr="5">
+    <part n="Odjezdy" ck="Odjezdová" t="DEPARTURE" rec="4" />
+  </t>
+</TABLES>
+`,
+  [join("Data", HORANY, "TCatalog.xml")]: CATALOG,
+  [join("Data", HORANY, "PositionsDef.xml")]: `${HEADER}<POZICE><pos k="1" n="1" tabkolej="1" tabnast="I" /></POZICE>\r\n`,
+  [join("Data", "Lights.xml")]: `${HEADER}<Lights>
+  <l st="5400010" jm="Nástupiště 1" lin="Lipovec_Rozhlas" addr="3" />
+  <l st="5400020" jm="Nástupiště Horany" lin="Lipovec_Rozhlas" addr="3" />
+</Lights>
+`,
+  [join("Data", "Audio.xml")]: `${HEADER}<AUDIO>
+  <line st="5400010" jm="Lipovec rozhlas" fr="Lipovec" />
+  <line st="5400020" jm="Horany rozhlas" fr="Horany" />
+</AUDIO>
+`,
+};
+
+/** Zapise server do `folder` (s `extra` subormi navyse alebo namiesto povodnych), vrati cestu k programu a k suboru liniek. */
+export function writeIniss2Install(folder: string, extra: Record<string, string> = {}): { program: string; commLines: string } {
   const server = join(folder, "Server");
-  for (const [name, text] of Object.entries(FILES)) {
+  for (const [name, text] of Object.entries({ ...FILES, ...extra })) {
     const file = join(server, name);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, Buffer.from(cp1250(text)));

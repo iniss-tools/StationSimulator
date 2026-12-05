@@ -25,6 +25,9 @@ public static class ArchiveTools
     private const string OffsetDescription = "How many matching entries to skip (paging).";
     private const string LimitDescription = "Maximum number of entries (1-200).";
 
+    private const string StationDescription =
+        "Only entries of this station (number from get_status): its name, or for announcements also its audio line or queue; null = all.";
+
     [McpServerTool(Name = "get_table_archive", Title = "Board archive", ReadOnly = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
     [Description("Daily archive in which INISS logs what it sent to the boards: time, station, train, text and the values of the board columns. "
                  + "Read from the INISS log folder set in the simulator.")]
@@ -38,13 +41,14 @@ public static class ArchiveTools
         [Description(NewestDescription)] bool newest = true,
         [Description(OffsetDescription)] int offset = 0,
         [Description(LimitDescription)] int limit = 50,
+        [Description(StationDescription)] int? station = null,
         CancellationToken cancellationToken = default)
     {
         McpResults.CheckLimit(limit, MaxLimit, "archive.limit");
         var available = McpMapper.RecentDays((await days.Handle(new GetArchiveDaysQuery(), cancellationToken)).ValueOrThrow().Tables);
         if ((date ?? available.Cast<DateOnly?>().FirstOrDefault()) is not { } day)
             return new TableArchiveResult(null, available, 0, 0, []);
-        var page = (await handler.Handle(new GetTableArchiveQuery(day, train, text, newest, offset, limit), cancellationToken)).ValueOrThrow();
+        var page = (await handler.Handle(new GetTableArchiveQuery(day, train, text, newest, offset, limit, station), cancellationToken)).ValueOrThrow();
         return new TableArchiveResult(page.Date, available, page.Total, page.Skipped, page.Entries);
     }
 
@@ -61,13 +65,14 @@ public static class ArchiveTools
         [Description(NewestDescription)] bool newest = true,
         [Description(OffsetDescription)] int offset = 0,
         [Description(LimitDescription)] int limit = 50,
+        [Description(StationDescription)] int? station = null,
         CancellationToken cancellationToken = default)
     {
         McpResults.CheckLimit(limit, MaxLimit, "archive.limit");
         var available = McpMapper.RecentDays((await days.Handle(new GetArchiveDaysQuery(), cancellationToken)).ValueOrThrow().Reports);
         if ((date ?? available.Cast<DateOnly?>().FirstOrDefault()) is not { } day)
             return new ReportArchiveResult(null, available, 0, 0, []);
-        var page = (await handler.Handle(new GetReportArchiveQuery(day, train, text, newest, offset, limit), cancellationToken)).ValueOrThrow();
+        var page = (await handler.Handle(new GetReportArchiveQuery(day, train, text, newest, offset, limit, station), cancellationToken)).ValueOrThrow();
         return new ReportArchiveResult(page.Date, available, page.Total, page.Skipped, page.Entries);
     }
 
@@ -77,9 +82,10 @@ public static class ArchiveTools
     public static async Task<ReportMonitorDto> GetRecentReports(
         IQueryHandler<GetReportMonitorQuery, ReportMonitorDto> handler,
         [Description(LimitDescription)] int limit = 50,
+        [Description(StationDescription)] int? station = null,
         CancellationToken cancellationToken = default)
     {
         McpResults.CheckLimit(limit, MaxLimit, "archive.limit");
-        return (await handler.Handle(new GetReportMonitorQuery(limit), cancellationToken)).ValueOrThrow();
+        return (await handler.Handle(new GetReportMonitorQuery(limit, station), cancellationToken)).ValueOrThrow();
     }
 }

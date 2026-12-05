@@ -1,7 +1,7 @@
 // Spolocne dotazy rozhrania: prihlaseny pouzivatel a zivy stav simulatora (linky, tabule, nastavenie).
 import { useQuery } from "@tanstack/react-query";
 import { getMeOptions, getStateOptions } from "./generated/@tanstack/react-query.gen";
-import type { BoardDto, LineDto, MeDto, SettingsDto } from "./generated/types.gen";
+import type { BoardDto, LineDto, MeDto, SettingsDto, StationDto } from "./generated/types.gen";
 import { can, type Permission } from "./permissions";
 
 /** Prihlaseny pouzivatel a rezim prihlasenia; undefined = este sa nezistilo (alebo server nebezi). */
@@ -24,7 +24,11 @@ export interface SimulatorState {
   /** Vyrobcovia tabul podla triedy linky (kluc = trieda); prvy je predvoleny. */
   manufacturers: Record<string, string[]>;
   settings: SettingsDto | null;
+  /** Stanice servera INISS2, ku ktorym patria zariadenia (v poradi cisla). */
+  stations: StationDto[];
 }
+
+const EMPTY_STATIONS: StationDto[] = [];
 
 /** Zivy stav simulatora - prve nacitanie cez /api/state, zmeny prinasa WebSocket (live.ts). */
 export function useSimulatorState(): SimulatorState {
@@ -36,6 +40,7 @@ export function useSimulatorState(): SimulatorState {
     supportedClasses: data?.supportedClasses ?? [],
     manufacturers: data?.manufacturers ?? {},
     settings: data?.settings ?? null,
+    stations: data?.stations ?? EMPTY_STATIONS,
   };
 }
 

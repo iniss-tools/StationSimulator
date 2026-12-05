@@ -21,4 +21,7 @@ public sealed record StationBoardDto(int Line, int Address, string Manufacturer,
 
     /// <summary>Ustredna AK Signal: audio linky, ktore cez nu hlasia; pri inych tabuliach prazdne.</summary>
     public IReadOnlyList<StationAudioDto> Audio { get; init; } = [];
+
+    /// <summary>Cislo stanice tabule (server INISS2); null = bez stanice.</summary>
+    public int? Station { get; init; }
 }

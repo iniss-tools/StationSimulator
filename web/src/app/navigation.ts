@@ -57,6 +57,8 @@ export interface NavPage {
   /** Nazov karty v zahlavi (pri polozke s jedinou strankou sa nepouzije). */
   label: TextKey;
   permission: Access;
+  /** Stranka filtruje zariadenia podla stanice - v zahlavi je vyber stanice (server INISS2 s viacerymi stanicami). */
+  stations?: boolean;
 }
 
 export interface NavItem {
@@ -71,16 +73,20 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-const single = (to: NavPath, label: TextKey, icon: LucideIcon, permission: Access): NavItem => ({ label, icon, pages: [{ to, label, permission }] });
+const single = (to: NavPath, label: TextKey, icon: LucideIcon, permission: Access, stations = false): NavItem => ({
+  label,
+  icon,
+  pages: [{ to, label, permission, stations }],
+});
 
 export const NAV: NavGroup[] = [
   {
     label: "nav.group.simulation",
     items: [
-      single("/devices", "nav.boards", LayoutGrid, PERMISSIONS.view),
-      single("/schema", "nav.schema", MapIcon, PERMISSIONS.view),
+      single("/devices", "nav.boards", LayoutGrid, PERMISSIONS.view, true),
+      single("/schema", "nav.schema", MapIcon, PERMISSIONS.view, true),
       single("/lines", "nav.lines", Cable, PERMISSIONS.view),
-      single("/lights", "nav.lights", Lightbulb, PERMISSIONS.view),
+      single("/lights", "nav.lights", Lightbulb, PERMISSIONS.view, true),
       single("/scenarios", "nav.scenarios", Siren, PERMISSIONS.view),
       {
         label: "nav.appearance",
@@ -95,7 +101,7 @@ export const NAV: NavGroup[] = [
         icon: Activity,
         pages: [
           { to: "/log", label: "nav.tab.log", permission: PERMISSIONS.log },
-          { to: "/statistics", label: "nav.statistics", permission: PERMISSIONS.statistics },
+          { to: "/statistics", label: "nav.statistics", permission: PERMISSIONS.statistics, stations: true },
         ],
       },
       {
@@ -103,7 +109,7 @@ export const NAV: NavGroup[] = [
         icon: Disc3,
         pages: [
           { to: "/recordings", label: "nav.recordings", permission: PERMISSIONS.view },
-          { to: "/recordings/compare", label: "nav.tab.compare", permission: PERMISSIONS.view },
+          { to: "/recordings/compare", label: "nav.tab.compare", permission: PERMISSIONS.view, stations: true },
         ],
       },
     ],
@@ -116,9 +122,9 @@ export const NAV: NavGroup[] = [
         label: "nav.archive",
         icon: Archive,
         pages: [
-          { to: "/archive/tables", label: "nav.tab.archiveTables", permission: PERMISSIONS.archive },
-          { to: "/archive/reports", label: "nav.tab.archiveReports", permission: PERMISSIONS.archive },
-          { to: "/archive/reports/live", label: "nav.tab.reportMonitor", permission: PERMISSIONS.archive },
+          { to: "/archive/tables", label: "nav.tab.archiveTables", permission: PERMISSIONS.archive, stations: true },
+          { to: "/archive/reports", label: "nav.tab.archiveReports", permission: PERMISSIONS.archive, stations: true },
+          { to: "/archive/reports/live", label: "nav.tab.reportMonitor", permission: PERMISSIONS.archive, stations: true },
         ],
       },
       {

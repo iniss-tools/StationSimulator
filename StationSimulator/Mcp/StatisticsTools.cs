@@ -26,11 +26,12 @@ public static class StatisticsTools
         [Description("End of the period; default now.")] DateTimeOffset? to = null,
         [Description("Only this line.")] int? line = null,
         [Description("Include the counters of each line per interval (the course over time).")] bool series = false,
+        [Description(StationFilter.Description + " Boards of the station and the lines they are on.")] int? station = null,
         CancellationToken cancellationToken = default)
     {
         var end = to ?? time.GetUtcNow();
         var start = from ?? end - TimeSpan.FromHours(1);
-        var statistics = (await handler.Handle(new GetTrafficStatisticsQuery(start, end, line), cancellationToken)).ValueOrThrow();
+        var statistics = (await handler.Handle(new GetTrafficStatisticsQuery(start, end, line, station), cancellationToken)).ValueOrThrow();
         return McpMapper.ToStatistics(statistics, series);
     }
 }

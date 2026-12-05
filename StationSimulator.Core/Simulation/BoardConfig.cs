@@ -17,4 +17,7 @@ public sealed record BoardConfig(int Line, int Address, string Manufacturer)
 
     /// <summary>Druha adresa panelu (dvojita adresa) - ovlada hornu polovicu riadkov; null = len jedna adresa.</summary>
     public int? SecondAddress { get; init; }
+
+    /// <summary>Cislo stanice, ku ktorej tabula patri (<see cref="StationConfig.Number" />); null = bez stanice.</summary>
+    public int? Station { get; init; }
 }

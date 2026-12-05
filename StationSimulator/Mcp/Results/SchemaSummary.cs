@@ -6,6 +6,7 @@ namespace StationSimulator.Mcp.Results;
 public sealed record SchemaSummary(
     [property: Description("Schema number.")] int Id,
     [property: Description("Schema name.")] string Name,
+    [property: Description("Station of the schema (number from get_status); null = none.")] int? Station,
     [property: Description("Canvas width in canvas units.")] int Width,
     [property: Description("Canvas height in canvas units.")] int Height,
     [property: Description("Number of drawing elements (tracks, platforms, buildings, areas, paths, texts).")] int Drawings,

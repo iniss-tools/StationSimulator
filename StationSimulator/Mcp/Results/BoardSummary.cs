@@ -10,6 +10,8 @@ public sealed record BoardSummary(
     string Name,
     int Line,
     int Address,
+    [property: Description(StationFilter.DevicesDescription)]
+    IReadOnlyList<int> Stations,
     string Manufacturer,
     [property: Description("elen, chars, flaps, amplifier, aksignal, remoteaudio or unknown.")]
     string Family,

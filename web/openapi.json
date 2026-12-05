@@ -513,6 +513,14 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          {
+            "name": "station",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         ],
         "responses": {
@@ -2464,6 +2472,14 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "station",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
             }
           }
         ],
@@ -4654,6 +4670,14 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          {
+            "name": "station",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         ],
         "responses": {
@@ -4689,6 +4713,14 @@
         "parameters": [
           {
             "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "station",
             "in": "query",
             "schema": {
               "type": "integer",
@@ -4767,6 +4799,14 @@
           },
           {
             "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "station",
             "in": "query",
             "schema": {
               "type": "integer",
@@ -5954,7 +5994,9 @@
           "version",
           "secondAddress",
           "mismatch",
-          "poweredOff"
+          "poweredOff",
+          "station",
+          "stations"
         ],
         "type": "object",
         "properties": {
@@ -6019,6 +6061,20 @@
           },
           "poweredOff": {
             "type": "boolean"
+          },
+          "station": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "stations": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
           }
         }
       },
@@ -8002,7 +8058,8 @@
           "xmlTables",
           "unservedAmplifiers",
           "deviceProblems",
-          "iniss2"
+          "iniss2",
+          "stations"
         ],
         "type": "object",
         "properties": {
@@ -8059,6 +8116,12 @@
           },
           "iniss2": {
             "type": "boolean"
+          },
+          "stations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StationDto"
+            }
           }
         }
       },
@@ -8089,7 +8152,8 @@
           "problem",
           "flaps",
           "flapRecords",
-          "face"
+          "face",
+          "station"
         ],
         "type": "object",
         "properties": {
@@ -8145,6 +8209,13 @@
                 "$ref": "#/components/schemas/StationFaceDto"
               }
             ]
+          },
+          "station": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -9810,7 +9881,8 @@
           "profile",
           "design",
           "fault",
-          "secondAddress"
+          "secondAddress",
+          "station"
         ],
         "type": "object",
         "properties": {
@@ -9841,6 +9913,13 @@
             "$ref": "#/components/schemas/BoardFaultDto"
           },
           "secondAddress": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "station": {
             "type": [
               "null",
               "integer"
@@ -10957,7 +11036,8 @@
           "boards",
           "supportedClasses",
           "manufacturers",
-          "settings"
+          "settings",
+          "stations"
         ],
         "type": "object",
         "properties": {
@@ -10991,6 +11071,12 @@
           },
           "settings": {
             "$ref": "#/components/schemas/SettingsDto"
+          },
+          "stations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StationDto"
+            }
           }
         }
       },
@@ -11026,7 +11112,8 @@
           "flapRecords",
           "face",
           "lights",
-          "audio"
+          "audio",
+          "station"
         ],
         "type": "object",
         "properties": {
@@ -11080,6 +11167,13 @@
             "items": {
               "$ref": "#/components/schemas/StationAudioDto"
             }
+          },
+          "station": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           }
         }
       },
@@ -11091,6 +11185,29 @@
           "platform",
           "underpass"
         ]
+      },
+      "StationDto": {
+        "required": [
+          "number",
+          "name",
+          "audio"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "audio": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       },
       "StationFaceColumnDto": {
         "required": [
@@ -11198,7 +11315,9 @@
           "virtualBoardsKept",
           "logFolder",
           "facesAdded",
-          "facesAssigned"
+          "facesAssigned",
+          "stationsAdded",
+          "stationsRemoved"
         ],
         "type": "object",
         "properties": {
@@ -11249,6 +11368,14 @@
           "facesAssigned": {
             "type": "integer",
             "format": "int32"
+          },
+          "stationsAdded": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "stationsRemoved": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -11259,7 +11386,8 @@
           "logFolder",
           "xmlTables",
           "faceLanguage",
-          "facesForExisting"
+          "facesForExisting",
+          "stations"
         ],
         "type": "object",
         "properties": {
@@ -11292,6 +11420,15 @@
           },
           "facesForExisting": {
             "type": "boolean"
+          },
+          "stations": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/StationDto"
+            }
           }
         }
       },
@@ -11390,6 +11527,7 @@
           "height",
           "elements",
           "background",
+          "station",
           "backgroundOpacity",
           "backgroundX",
           "backgroundY",
@@ -11425,6 +11563,13 @@
               "string"
             ]
           },
+          "station": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
           "backgroundOpacity": {
             "type": "number",
             "format": "double"
@@ -11453,6 +11598,7 @@
           "width",
           "height",
           "elements",
+          "station",
           "backgroundOpacity",
           "backgroundX",
           "backgroundY",
@@ -11477,6 +11623,13 @@
             "items": {
               "$ref": "#/components/schemas/SchemaElementDto"
             }
+          },
+          "station": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
           },
           "backgroundOpacity": {
             "type": "number",

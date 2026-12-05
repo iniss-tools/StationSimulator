@@ -12,6 +12,7 @@ public sealed partial class StationSchemaRequestValidator : AbstractValidator<St
         RuleFor(r => r.Name).Must(n => !string.IsNullOrWhiteSpace(n)).WithErrorCode(SchemaErrors.Name).MaximumLength(100).WithErrorCode(SchemaErrors.Name);
         RuleFor(r => r.Width).InclusiveBetween(SchemaErrors.MinCanvas, SchemaErrors.MaxCanvas).WithErrorCode(SchemaErrors.Size);
         RuleFor(r => r.Height).InclusiveBetween(SchemaErrors.MinCanvas, SchemaErrors.MaxCanvas).WithErrorCode(SchemaErrors.Size);
+        RuleFor(r => r.Station).GreaterThan(0).When(r => r.Station is not null).WithErrorCode(SchemaErrors.Station);
         RuleFor(r => r.BackgroundOpacity).InclusiveBetween(0, 1).WithErrorCode(SchemaErrors.Opacity);
         RuleFor(r => r.BackgroundX).InclusiveBetween(-SchemaErrors.MaxCanvas, SchemaErrors.MaxCanvas).WithErrorCode(SchemaErrors.BackgroundBox);
         RuleFor(r => r.BackgroundY).InclusiveBetween(-SchemaErrors.MaxCanvas, SchemaErrors.MaxCanvas).WithErrorCode(SchemaErrors.BackgroundBox);

@@ -32,6 +32,8 @@ function board(manufacturer: string, rows: { row: number; codes: string }[], pro
     secondAddress: null,
     mismatch: null,
     poweredOff: false,
+    station: null,
+    stations: [],
     display: {
       family: "flaps",
       brightness: 100,

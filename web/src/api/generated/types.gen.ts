@@ -260,6 +260,8 @@ export type BoardDto = {
     secondAddress: null | number;
     mismatch: null | ManufacturerMismatchDto;
     poweredOff: boolean;
+    station: null | number;
+    stations: Array<number>;
 };
 
 export type BoardFaceDto = {
@@ -741,6 +743,7 @@ export type InissStationDto = {
     unservedAmplifiers: Array<InissAmplifierDto>;
     deviceProblems: Array<InissProblemDto>;
     iniss2: boolean;
+    stations: Array<StationDto>;
 };
 
 export type InissStationImportRequest = {
@@ -759,6 +762,7 @@ export type InissTableDto = {
     flaps: null | FlapProfileDto;
     flapRecords: number;
     face: null | StationFaceDto;
+    station: null | number;
 };
 
 export type InissViewImportedDto = {
@@ -1161,6 +1165,7 @@ export type SetBoardRequest = {
     design: null | string;
     fault: BoardFaultDto;
     secondAddress: null | number;
+    station: null | number;
 };
 
 export type SetDesignRequest = {
@@ -1439,6 +1444,7 @@ export type StateDto = {
         [key: string]: Array<string>;
     };
     settings: SettingsDto;
+    stations: Array<StationDto>;
 };
 
 export type StationAudioDto = {
@@ -1457,9 +1463,16 @@ export type StationBoardDto = {
     face: null | StationFaceDto;
     lights: Array<StationLightDto>;
     audio: Array<StationAudioDto>;
+    station: null | number;
 };
 
 export type StationBoardKind = 'other' | 'departures' | 'arrivals' | 'platform' | 'underpass';
+
+export type StationDto = {
+    number: number;
+    name: string;
+    audio: Array<string>;
+};
 
 export type StationFaceColumnDto = {
     line: number;
@@ -1495,6 +1508,8 @@ export type StationImportedDto = {
     logFolder: StationLogFolder;
     facesAdded: number;
     facesAssigned: number;
+    stationsAdded: number;
+    stationsRemoved: number;
 };
 
 export type StationImportRequest = {
@@ -1504,6 +1519,7 @@ export type StationImportRequest = {
     xmlTables: Array<StationXmlTableDto>;
     faceLanguage: StationFaceLanguage;
     facesForExisting: boolean;
+    stations: null | Array<StationDto>;
 };
 
 export type StationLightDto = {
@@ -1535,6 +1551,7 @@ export type StationSchemaDto = {
     height: number;
     elements: Array<SchemaElementDto>;
     background: null | string;
+    station: null | number;
     backgroundOpacity: number;
     backgroundX: number;
     backgroundY: number;
@@ -1547,6 +1564,7 @@ export type StationSchemaRequest = {
     width: number;
     height: number;
     elements: Array<SchemaElementDto>;
+    station: null | number;
     backgroundOpacity: number;
     backgroundX: number;
     backgroundY: number;
@@ -2135,6 +2153,7 @@ export type GetTrafficStatisticsData = {
         from: string;
         to: string;
         line?: number;
+        station?: number;
     };
     url: '/api/statistics';
 };
@@ -3505,6 +3524,7 @@ export type CompareRecordingsData = {
     query: {
         a: string;
         b: string;
+        station?: number;
     };
     url: '/api/recordings/compare';
 };
@@ -5026,6 +5046,7 @@ export type GetReportArchiveData = {
         newest?: boolean;
         offset?: number;
         limit?: number;
+        station?: number;
     };
     url: '/api/archive/reports/{date}';
 };
@@ -5053,6 +5074,7 @@ export type GetReportMonitorData = {
     path?: never;
     query?: {
         limit?: number;
+        station?: number;
     };
     url: '/api/archive/reports/live';
 };
@@ -5086,6 +5108,7 @@ export type GetTableArchiveData = {
         newest?: boolean;
         offset?: number;
         limit?: number;
+        station?: number;
     };
     url: '/api/archive/tables/{date}';
 };

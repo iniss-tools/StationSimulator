@@ -10,4 +10,5 @@ namespace StationSimulator.Application.Archive;
 /// <param name="Newest">od najnovsich zaznamov</param>
 /// <param name="Offset">kolko vyhovujucich zaznamov preskocit</param>
 /// <param name="Limit">pocet zaznamov na stranke</param>
-public sealed record GetReportArchiveQuery(DateOnly Date, string? Train, string? Text, bool Newest, int Offset, int Limit) : IQuery<ReportArchivePageDto>;
+/// <param name="Station">len zaznamy stanice (miesto udalosti je stanica, jej audio linka alebo fronta); null = vsetky</param>
+public sealed record GetReportArchiveQuery(DateOnly Date, string? Train, string? Text, bool Newest, int Offset, int Limit, int? Station = null) : IQuery<ReportArchivePageDto>;

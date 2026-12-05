@@ -36,14 +36,16 @@ public static class AkSignalTools
     public static async Task<AkSignalControllersResult> GetAkSignal(
         IQueryHandler<GetStateQuery, StateDto> state,
         [Description("Only this controller; null = all.")] string? id = null,
+        [Description(StationFilter.Description + " A controller serving several stations shows only the circuits of this station.")] int? station = null,
         CancellationToken cancellationToken = default)
     {
-        var boards = (await state.Handle(new GetStateQuery(), cancellationToken)).ValueOrThrow().Boards
+        var all = (await state.Handle(new GetStateQuery(), cancellationToken)).ValueOrThrow();
+        var boards = StationFilter.Boards(all, station)
             .Where(b => b.Display.AkSignal is not null && (id is null || b.Id == id))
             .ToList();
         if (id is not null && boards.Count == 0)
             throw new McpException(McpResults.Describe(BoardErrors.NotAkSignal(id)));
-        return new AkSignalControllersResult(boards.Select(ToController).ToList());
+        return new AkSignalControllersResult(boards.Select(b => ToController(b, station)).ToList());
     }
 
     [McpServerTool(Name = "set_aksignal", Title = "Set AK Signal controller", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false,
@@ -80,7 +82,7 @@ public static class AkSignalTools
             SilenceSeconds = silenceSeconds
         };
         (await handler.Handle(new SetAkSignalCommand(id, request), cancellationToken)).ThrowIfFailed();
-        return (await GetAkSignal(state, id, cancellationToken)).Controllers[0];
+        return (await GetAkSignal(state, id, null, cancellationToken)).Controllers[0];
     }
 
     [McpServerTool(Name = "get_aksignal_history", Title = "AK Signal history", ReadOnly = true, Idempotent = true, OpenWorld = false,
@@ -107,15 +109,17 @@ public static class AkSignalTools
             history.Server.TakeLast(limit).ToList(), truncated);
     }
 
-    private static AkSignalController ToController(BoardDto board)
+    /// <summary>Ustredna; pri stanici <paramref name="station" /> len jej svetla a audio linky.</summary>
+    private static AkSignalController ToController(BoardDto board, int? station)
     {
         var state = board.Display.AkSignal!;
         var profile = board.Profile.AkSignal ?? new AkSignalProfileDto();
         var mode = state.Manual ? "manual" : state.AutoMode ? "auto" : "off";
-        return new AkSignalController(board.Id, board.Name, board.Manufacturer, board.PoweredOff, state.LightOn, mode, state.Dark,
+        return new AkSignalController(board.Id, board.Name, board.Stations, board.Manufacturer, board.PoweredOff, state.LightOn, mode, state.Dark,
             state.Scenario?.Sensor ?? profile.Sensor.Mode, profile.Sensor.OffsetMinutes, state.DarkChangesAt, state.Conditions, state.Scenario,
             state.ServerSilent, LastQuery(state), state.LightState, state.AudioState,
-            profile.Lights.Select(l => l.Name).ToList(), profile.Audio.Select(a => a.Name).ToList(),
+            profile.Lights.Where(l => station is null || l.Station == station).Select(l => l.Name).ToList(),
+            profile.Audio.Where(a => station is null || a.Station == station).Select(a => a.Name).ToList(),
             state.Announcements.Where(a => a.Result == AnnouncementResult.Playing).ToList());
     }
 

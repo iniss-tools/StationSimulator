@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using StationSimulator.Contracts.Archive;
+using StationSimulator.Contracts.Station;
 using static StationSimulator.Tests.Archive.ArchiveReaderTests;
 
 namespace StationSimulator.Tests.Server;
@@ -55,6 +56,42 @@ public sealed class ArchiveApiTests
         Assert.AreEqual(1, reports!.Total);
         Assert.AreEqual(1, reports.Skipped);
         Assert.AreEqual(0, reports.Entries[0].ArrivalDelay);
+    }
+
+    [TestMethod]
+    public async Task Archiv_LenZaznamyStanice()
+    {
+        await using var server = Start(out var logs);
+        using var client = server.Client();
+        // miesto udalosti hlasenia je stanica, jej audio linka alebo fronta (z Audio.xml servera)
+        var import = await client.PostAsJsonAsync("/api/station", new StationImportRequest([], [])
+        {
+            Stations = [new StationDto(5400010, "Dolné Mesto") { Audio = ["DM rozhlas", "Fronta DM"] }, new StationDto(5400020, "Horná Ves")]
+        });
+        Assert.AreEqual(HttpStatusCode.OK, import.StatusCode);
+        await File.WriteAllBytesAsync(Path.Combine(logs, "TAB2026-10-04.XML"), ArchiveBytes(
+            """<T d="2026-10-04" c="14:10:00" s="Dolné Mesto" t="R" v="601" jm=""><t><n>NAST1</n><c n="Čas" s="14:12"/></t></T>""",
+            """<T d="2026-10-04" c="14:20:00" s="Horná Ves" t="Os" v="7815" jm=""><t><n>NAST1</n><c n="Čas" s="14:25"/></t></T>"""));
+        await File.WriteAllBytesAsync(Path.Combine(logs, "REP2026-10-04.XML"), ArchiveBytes(
+            """<H d="2026-10-04" c="14:00:00" u="stav" n="Príchod" s="Dolné Mesto" t="Os" v="7813" e="OK"/>""",
+            """<H d="2026-10-04" c="14:01:00" u="hlášení" n="Príchod" s="DM rozhlas" t="Os" v="7813" e="OK"/>""",
+            """<H d="2026-10-04" c="14:02:00" u="zastavení fronty" n="operátor" s="fronta dm"/>""",
+            """<H d="2026-10-04" c="14:03:00" u="stav" n="Odchod" s="Horná Ves" t="Os" v="7815" e="OK"/>"""));
+
+        var tables = await client.GetFromJsonAsync<TableArchivePageDto>("/api/archive/tables/2026-10-04?station=5400010");
+        Assert.AreEqual("601", tables!.Entries.Single().Train!.Number);
+        var reports = await client.GetFromJsonAsync<ReportArchivePageDto>("/api/archive/reports/2026-10-04?station=5400010");
+        CollectionAssert.AreEqual(new[] { "Dolné Mesto", "DM rozhlas", "fronta dm" }, reports!.Entries.Select(e => e.Station).ToArray());
+        Assert.AreEqual(4, (await client.GetFromJsonAsync<ReportArchivePageDto>("/api/archive/reports/2026-10-04"))!.Total);
+        var monitor = await client.GetFromJsonAsync<ReportMonitorDto>("/api/archive/reports/live?station=5400020");
+        Assert.AreEqual(("Horná Ves", 1), (monitor!.Entries.Single().Station, monitor.Total));
+
+        var unknown = await client.GetAsync("/api/archive/reports/2026-10-04?station=5400030");
+        Assert.AreEqual(HttpStatusCode.NotFound, unknown.StatusCode);
+        Assert.AreEqual("station.notFound", await CodeOf(unknown));
+        var invalid = await client.GetAsync("/api/archive/tables/2026-10-04?station=0");
+        Assert.AreEqual(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.AreEqual("station.number", await CodeOf(invalid));
     }
 
     [TestMethod]

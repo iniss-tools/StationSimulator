@@ -21,12 +21,14 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { SchemaElementDto, StationSchemaRequest } from "@/api";
+import { useStations } from "@/app/station-choice";
 import { FormField } from "@/components/common/form-field";
 import { OptionSelect } from "@/components/common/option-select";
 import { ALIGN_OPS, canAlign, type AlignOp } from "@/components/editor/align";
 import { NumberField, PanelSection } from "@/components/editor/fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { stationOf, stationOptions, stationValue } from "@/lib/stations";
 import { cn } from "@/lib/utils";
 import { t } from "@/i18n";
 import { backgroundBox, deviceCandidates, deviceKey, elementLabel, isDevice, isPolyline, type SchemaBackground, type SchemaLive } from "./schema";
@@ -108,6 +110,7 @@ function ColorField({ label, value, onChange }: { label: string; value: string |
 
 function SchemaFields({ schema, background, imageError, pictureEdit, onSchema, onImage, onRemoveImage, onPictureEdit }: FieldsProps) {
   const input = useRef<HTMLInputElement>(null);
+  const stations = useStations();
   const box = backgroundBox(schema);
   /** Vyska platna podla pomeru stran obrazka (sirka ostava), obrazok na cele platno. */
   const fitCanvas = async () => {
@@ -127,6 +130,16 @@ function SchemaFields({ schema, background, imageError, pictureEdit, onSchema, o
         <FormField label={t("field.name")} className="col-span-2">
           <Input value={schema.name} maxLength={100} onChange={(e) => onSchema({ name: e.target.value })} />
         </FormField>
+        {(stations.length > 0 || schema.station !== null) && (
+          <FormField label={t("field.station")} className="col-span-2">
+            <OptionSelect
+              value={stationValue(schema.station)}
+              onValueChange={(value) => onSchema({ station: stationOf(value) })}
+              options={stationOptions(stations, schema.station, t("station.none"))}
+              className="w-full"
+            />
+          </FormField>
+        )}
         <NumberField
           label={t("schema.field.width")}
           value={schema.width}
@@ -235,7 +248,7 @@ export function SchemaProperties(props: Props) {
   const locked = elements.every((e) => e.locked);
   const allBoxes = elements.every((e) => !isPolyline(e.kind) && e.kind !== "text");
   const anyText = elements.some((e) => e.kind !== "board" || e.view === "symbol" || e.text !== "");
-  const devices = kind && isDevice(kind) ? deviceCandidates(live).filter((d) => d.kind === kind) : [];
+  const devices = kind && isDevice(kind) ? deviceCandidates(live, schema.station).filter((d) => d.kind === kind) : [];
   const Icon = kind ? KIND_ICONS[kind] : Layers;
   const round = (value: number) => Math.round(value * 100) / 100;
   const position = (axis: "x" | "y", label: string) => (

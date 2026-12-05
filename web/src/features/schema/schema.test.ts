@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { AnnouncementDto, BoardDto, LineDto, SchemaElementDto, SchemaElementKind } from "@/api";
 import { kioskQuery } from "./view";
-import { autoLayout, backgroundAt, backgroundBox, boardOf, elementLabel, elementState, toRequest } from "./schema";
+import { autoLayout, backgroundAt, backgroundBox, boardOf, deviceCandidates, elementLabel, elementState, toRequest } from "./schema";
 
 const element = (kind: SchemaElementKind, patch: Partial<SchemaElementDto> = {}): SchemaElementDto => ({
   id: 1,
@@ -144,11 +144,53 @@ describe("navrh rozmiestnenia", () => {
     expect(schema.elements.every((e) => e.x >= 0 && e.x + e.width <= schema.width && e.y + e.height <= schema.height)).toBe(true);
   });
 
+  test("rozmery prvkov su cele cisla aj pri tabuli s neparnym rozmerom", () => {
+    const odd = board({ id: "1-7", address: 7 }, {}, { width: 123, rows: 3, rowHeight: 7 });
+    const schema = autoLayout("Stanica", { lines: [line(1)], boards: [odd] });
+    expect(schema.elements.every((e) => Number.isInteger(e.x) && Number.isInteger(e.y) && Number.isInteger(e.width) && Number.isInteger(e.height))).toBe(true);
+  });
+
   test("dlhy rad sa zalomi do sirky platna", () => {
     const boards = Array.from({ length: 12 }, (_, i) => board({ id: `1-${i}`, address: i }));
-    const schema = autoLayout("Stanica", { lines: [line(1)], boards }, 800);
+    const schema = autoLayout("Stanica", { lines: [line(1)], boards }, null, 800);
     expect(schema.elements.every((e) => e.x + e.width <= 800)).toBe(true);
     expect(new Set(schema.elements.filter((e) => e.kind === "board").map((e) => e.y)).size).toBeGreaterThan(1);
+  });
+
+  test("schema stanice: jej tabule a okruhy, tabula bez stanice len medzi kandidatmi", () => {
+    const controller = board(
+      { id: "2-0", line: 2, address: 0, manufacturer: "AKSIGNALUH", name: "Ustredna", stations: [10, 20] },
+      { family: "aksignal", akSignal: { lightOn: false, announcements: [], conditions: { lightsFault: false } } },
+      {
+        akSignal: {
+          lights: [
+            { name: "Nastupiste 1", station: 10 },
+            { name: "Nastupiste A", station: 20 },
+          ],
+          audio: [{ name: "Hala", station: 20, channel: 1 }],
+        },
+      },
+    );
+    const boards = [
+      board({ id: "1-5", stations: [10] }),
+      board({ id: "1-6", address: 6, stations: [20] }),
+      board({ id: "3-1", line: 3, address: 1, stations: [] }),
+      controller,
+    ];
+    const live = { lines: [line(1), line(2), line(3)], boards };
+    const key = (e: { kind: string; line: number | null; address: number | null; circuit: string }) => `${e.kind}:${e.line}:${e.address ?? ""}:${e.circuit}`;
+    const own = autoLayout("Stanica", { lines: live.lines, boards: boards.filter((b) => b.stations.includes(10)) }, 10);
+    expect(own.station).toBe(10);
+    expect(own.elements.map(key)).toEqual(["commLine:1::", "board:1:5:", "commLine:2::", "light:2:0:Nastupiste 1"]);
+    expect(deviceCandidates(live, 20).map(key)).toEqual([
+      "commLine:1::",
+      "board:1:6:",
+      "commLine:2::",
+      "light:2:0:Nastupiste A",
+      "audio:2:0:Hala",
+      "commLine:3::",
+      "board:3:1:",
+    ]);
   });
 });
 
@@ -168,9 +210,9 @@ describe("obrazok pozadia", () => {
   });
 
   test("definicia schemy je bez pracovnych udajov editora", () => {
-    const draft = { name: "S", elements: [], ...placement, image: "remove", id: 5, background: "abc" };
+    const draft = { name: "S", station: 5400010, elements: [], ...placement, image: "remove", id: 5, background: "abc" };
     expect(Object.keys(toRequest(draft)).sort()).toEqual(
-      ["backgroundHeight", "backgroundOpacity", "backgroundWidth", "backgroundX", "backgroundY", "elements", "height", "name", "width"].sort(),
+      ["backgroundHeight", "backgroundOpacity", "backgroundWidth", "backgroundX", "backgroundY", "elements", "height", "name", "station", "width"].sort(),
     );
   });
 });

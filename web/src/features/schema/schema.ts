@@ -49,6 +49,7 @@ export const backgroundOf = (schema: StationSchemaDto) => backgroundAt(backgroun
 export function toRequest(schema: StationSchemaRequest): StationSchemaRequest {
   return {
     name: schema.name,
+    station: schema.station,
     width: schema.width,
     height: schema.height,
     elements: schema.elements,
@@ -232,11 +233,11 @@ const GAP = 16;
 const LABEL = 28;
 const CIRCUIT = 44;
 
-/** Velkost tabule na scheme: sirka podla bodov tabule v rozumnych medziach, vyska podla pomeru stran. */
+/** Velkost tabule na scheme: sirka podla bodov tabule v rozumnych medziach, vyska podla pomeru stran (server berie cele cisla). */
 function boardSize(board: BoardDto): [width: number, height: number] {
-  const width = Math.min(360, Math.max(160, board.profile.width * 1.5));
+  const width = Math.round(Math.min(360, Math.max(160, board.profile.width * 1.5)));
   const ratio = (board.profile.rows * board.profile.rowHeight) / Math.max(1, board.profile.width);
-  return [width, Math.min(160, Math.max(36, width * ratio + 12))];
+  return [width, Math.round(Math.min(160, Math.max(36, width * ratio + 12)))];
 }
 
 /** Zariadenie, ktore sa da dat na schemu: druh prvku, vazba a navrhovana velkost. */
@@ -252,8 +253,12 @@ export interface DeviceCandidate {
 /** Kluc vazby prvku na zariadenie - rovnaky maju prvok schemy a jeho kandidat. */
 export const deviceKey = (e: Pick<SchemaElementDto, "kind" | "line" | "address" | "circuit">) => `${e.kind}|${e.line ?? ""}|${e.address ?? ""}|${e.circuit}`;
 
-/** Zariadenia jednej linky zlava doprava: tabule, zosilnovace, okruhy osvetlenia a rozhlasu ustredni (bez stavu linky). */
-function lineDevices(line: number, boards: BoardDto[]): DeviceCandidate[] {
+/**
+ * Zariadenia jednej linky zlava doprava: tabule, zosilnovace, okruhy osvetlenia a rozhlasu ustredni (bez stavu linky).
+ * Ustredna moze mat okruhy viacerych stanic - pri stanici schemy len jej okruhy.
+ */
+function lineDevices(line: number, boards: BoardDto[], station: number | null): DeviceCandidate[] {
+  const ofStation = (circuit: { station: number }) => station === null || circuit.station === station;
   const found: DeviceCandidate[] = [];
   const add = (kind: SchemaElementKind, board: BoardDto, width: number, height: number, circuit = "") =>
     found.push({ kind, line: board.line, address: board.address, circuit, width, height });
@@ -265,36 +270,42 @@ function lineDevices(line: number, boards: BoardDto[]): DeviceCandidate[] {
       else add("audio", board, 160, CIRCUIT);
     } else if (display.akSignal) {
       const profile = board.profile.akSignal;
-      if (profile?.lights.length) for (const light of profile.lights) add("light", board, 200, CIRCUIT, light.name);
+      if (profile?.lights.length) for (const light of profile.lights.filter(ofStation)) add("light", board, 200, CIRCUIT, light.name);
       else add("light", board, 200, CIRCUIT);
-      if (profile?.audio.length) for (const audio of profile.audio) add("audio", board, 160, CIRCUIT, audio.name);
+      if (profile?.audio.length) for (const audio of profile.audio.filter(ofStation)) add("audio", board, 160, CIRCUIT, audio.name);
       else add("audio", board, 160, CIRCUIT);
     } else add("board", board, ...boardSize(board));
   }
   return found;
 }
 
-/** Vsetky zariadenia, ktore simulator pozna, v poradi liniek: stav linky a za nim jej zariadenia. */
-export function deviceCandidates(live: SchemaLive): DeviceCandidate[] {
+/**
+ * Zariadenia, ktore simulator pozna, v poradi liniek: stav linky a za nim jej zariadenia. Pri stanici schemy len
+ * zariadenia stanice a zariadenia bez stanice, linka bez nich odpadne (null = vsetky zariadenia aj linky).
+ */
+export function deviceCandidates(live: SchemaLive, station: number | null = null): DeviceCandidate[] {
+  const boards = station === null ? live.boards : live.boards.filter((b) => b.stations.length === 0 || b.stations.includes(station));
   return [...live.lines]
     .sort((a, b) => a.number - b.number)
-    .flatMap((line) => [
-      { kind: "commLine" as const, line: line.number, address: null, circuit: "", width: 220, height: LABEL },
-      ...lineDevices(line.number, live.boards),
-    ]);
+    .flatMap((line) => {
+      const devices = lineDevices(line.number, boards, station);
+      if (station !== null && devices.length === 0) return [];
+      return [{ kind: "commLine" as const, line: line.number, address: null, circuit: "", width: 220, height: LABEL }, ...devices];
+    });
 }
 
 /**
  * Navrh schemy zo stanice v simulatore: kazda linka ma riadok so stavom linky a svojimi zariadeniami zlava doprava
- * (tabule, zosilnovace, okruhy osvetlenia a rozhlasu ustredni), riadok sa pri sirke platna zalomi.
+ * (tabule, zosilnovace, okruhy osvetlenia a rozhlasu ustredni), riadok sa pri sirke platna zalomi. Schema stanice
+ * dostane len zariadenia a okruhy tejto stanice.
  */
-export function autoLayout(name: string, live: SchemaLive, width = 1600): StationSchemaRequest {
+export function autoLayout(name: string, live: SchemaLive, station: number | null = null, width = 1600): StationSchemaRequest {
   const elements: SchemaElementDto[] = [];
   let id = 1;
   let y = MARGIN;
   let x = MARGIN;
   let rowHeight = 0;
-  for (const device of deviceCandidates(live)) {
+  for (const device of deviceCandidates(live, station)) {
     const { kind, line, address, circuit, width: w, height: h } = device;
     if (kind === "commLine") {
       // nova linka zacina novy blok: stav linky a pod nim rad zariadeni
@@ -314,5 +325,5 @@ export function autoLayout(name: string, live: SchemaLive, width = 1600): Statio
     x += w + GAP;
     rowHeight = Math.max(rowHeight, h);
   }
-  return { name, width, height: Math.min(20000, Math.max(400, y + rowHeight + MARGIN)), elements, ...DEFAULT_BACKGROUND };
+  return { name, station, width, height: Math.min(20000, Math.max(400, y + rowHeight + MARGIN)), elements, ...DEFAULT_BACKGROUND };
 }

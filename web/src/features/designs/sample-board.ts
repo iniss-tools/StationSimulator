@@ -54,6 +54,8 @@ export const SAMPLE_BOARD: BoardDto = {
   secondAddress: null,
   mismatch: null,
   poweredOff: false,
+  station: null,
+  stations: [],
 };
 
 export const SAMPLE_FLAP_BOARD_ID = "sample-flaps";

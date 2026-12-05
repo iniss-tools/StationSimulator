@@ -106,6 +106,13 @@ a vlastným `JsonConverter`, správy `/ws` polymorfné cez `type`. Používa ich
     `CatalogColumn.Section`), ústredne AK Signal zo `Lights.xml` a `Audio.xml` (`Iniss2Devices` – linka a adresa
     podľa pravidiel servera, chyby v `InissStationDto.DeviceProblems`).
   - Nové načítanie prepíše svetlá a audio linky ústrední, snímač a stavy ostanú.
+  - Stanice servera INISS2 (`StationConfig` v `SimulatorConfig.Stations`, tabuľka `Stations`): jedna podľa čísla SR70 aj
+    vo viacerých grafikonoch, názov ako server (`GV.stanice.XML`, inak priečinok bez čísla). Tabuľa má `Station`,
+    ústredňa patrí aj k staniciam svojich okruhov (`SimBoard.Stations`/`BelongsTo`). Načítanie zmení stanicu tabúľ
+    z dát a nahradí zoznam – stanica bez zariadenia, ktorá v dátach nie je, zmizne; import INISS 3.39 stanice nemení.
+    `StationConfig.Audio` sú audio linky a fronty stanice z `Audio.xml` – miesto `s` v archíve hlásení môže byť aj ono
+    (`IsPlace`). Filter `station` archívu, monitora, štatistík a porovnania záznamov ide cez `Simulator.ScopeOf`
+    (`StationScopes.Resolve`) podľa staníc zariadení v čase dotazu; schéma má stanicu len v definícii (JSON).
   - Presmerovanie liniek INISS2 prepíše `line` v `CommLines.xml` (`CommLinesXml.Write`, sériovej linke aj `typ`
     na `TCP_CLIENT`, pôvodné hodnoty v komentári); platí po reštarte servera. Tlačidlo na stránke Linky sa riadi
     `GetInissRedirectQuery` – vždy úspech, aby stránka bez INISSu nedostala chybu.
@@ -186,7 +193,9 @@ ASP.NET Core cez `FrameworkReference`, nie Web SDK (`wwwroot` sa kopíruje do v�
     `McpRequests.Patch<T>` – null = predvolená hodnota, prázdne reťazce sú platné, polia sa nahrádzajú celé;
   - žiadny prázdny reťazec ako príznak v parametroch (model ho posiela ako neplatný JSON) – radšej `bool`;
   - `send_frame` len na linke bez pripojeného INISSu, ručný výpadok napájania a linky `set_board_power`/`set_line_outage` (neukladá sa, scenár má prednosť);
-  - `set_board_look` mení profil JSON merge patchom a vracia `designInUse` a `viewUrl`.
+  - `set_board_look` mení profil JSON merge patchom a vracia `designInUse` a `viewUrl`;
+  - stanice servera INISS2: zoznam v `get_status`, parameter `station` (číslo SR70) filtruje cez `StationFilter`
+    (neznáma = `station.notFound`) alebo cez dotaz; v `set_board` a `save_schema` 0 = bez stanice, null = ponechať.
 - MCP Apps (experimentálne MCPEXP003) – `show_board` a `show_virtual_board` s `[McpAppUi]`, jeden
   `wwwroot/mcp-app/app.html` z webu (`web/src/mcp-app`, `vite.mcp.config.ts` – všetko vložené). Rámec nesmie na
   sieť – údaje len cez nástroje `board_view` a `virtual_view` (Visibility App). VS Code posiela výsledok nástroja

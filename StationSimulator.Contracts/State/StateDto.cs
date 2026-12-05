@@ -12,4 +12,8 @@ public sealed record StateDto(
     BoardDto[] Boards,
     int[] SupportedClasses,
     IReadOnlyDictionary<string, string[]> Manufacturers,
-    SettingsDto Settings);
+    SettingsDto Settings)
+{
+    /// <summary>Stanice servera INISS2, ku ktorym patria zariadenia; prazdne = zariadenia bez stanic.</summary>
+    public Station.StationDto[] Stations { get; init; } = [];
+}

@@ -29,4 +29,7 @@ public sealed record StationBoard(int Line, int Address, string Manufacturer)
 
     /// <summary>Ustredna AK Signal: svetla a audio linky z dat stanice (snimac a stavy sa neberu); null = ina tabula.</summary>
     public Boards.AkSignal.AkSignalProfile? AkSignal { get; init; }
+
+    /// <summary>Cislo stanice tabule (<see cref="StationConfig.Number" />); null = bez stanice.</summary>
+    public int? Station { get; init; }
 }

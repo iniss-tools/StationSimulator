@@ -1021,6 +1021,9 @@ namespace StationSimulator.Persistence.Migrations.Sqlite
                     b.Property<int?>("SecondAddress")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("Station")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Line", "Address");
 
                     b.ToTable("Boards", (string)null);
@@ -1064,6 +1067,27 @@ namespace StationSimulator.Persistence.Migrations.Sqlite
                     b.HasKey("Number");
 
                     b.ToTable("Lines", (string)null);
+                });
+
+            modelBuilder.Entity("StationSimulator.Persistence.Simulation.StationRecord", b =>
+                {
+                    b.Property<int>("Number")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Audio")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("[]");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Number");
+
+                    b.ToTable("Stations", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>

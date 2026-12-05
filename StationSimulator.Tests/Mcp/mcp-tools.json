@@ -1,5 +1,5 @@
 {
-  "instructions": "StationSimulator emulates passenger information boards (departure and arrival displays) driven by INISS, a railway station information system.\nINISS talks to boards over lines: each line is one connection (TCP, UDP, named pipe or serial port) with a line number, and boards on a line have an address.\nA board id is \"line-address\", e.g. \"1-12\".\nBoard families: elen (LED matrix), chars (LCD character displays), flaps (split-flap displays), amplifier (ELSVO audio amplifier switching).\nLine status \"connected\" means INISS is connected; \"lost\" means INISS disconnected and the line waits for it.",
+  "instructions": "StationSimulator emulates passenger information boards (departure and arrival displays) driven by INISS, a railway station information system.\nINISS talks to boards over lines: each line is one connection (TCP, UDP, named pipe or serial port) with a line number, and boards on a line have an address.\nA board id is \"line-address\", e.g. \"1-12\".\nBoard families: elen (LED matrix), chars (LCD character displays), flaps (split-flap displays), amplifier (ELSVO audio amplifier switching).\nLine status \"connected\" means INISS is connected; \"lost\" means INISS disconnected and the line waits for it.\nAn INISS2 server may serve several stations: get_status lists them by number, and tools with a station parameter show only that station.",
   "tools": [
     {
       "name": "board_view",
@@ -1171,6 +1171,18 @@
               },
               "poweredOff": {
                 "type": "boolean"
+              },
+              "station": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "stations": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
               }
             },
             "required": [
@@ -2029,6 +2041,20 @@
               "null"
             ]
           },
+          "station": {
+            "description": "Station number the board belongs to (from get_status); null = none.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "stations": {
+            "description": "Stations the device belongs to (numbers from get_status): its own station and, for an AK Signal controller, the stations of its circuits; empty = none.",
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
           "manufacturer": {
             "type": "string"
           },
@@ -3181,6 +3207,8 @@
           "line",
           "address",
           "secondAddress",
+          "station",
+          "stations",
           "manufacturer",
           "family",
           "design",
@@ -3238,6 +3266,14 @@
             "description": "Maximum number of steps per board or announcement sequence (1-500).",
             "type": "integer",
             "default": 50
+          },
+          "station": {
+            "description": "Only this station (number from get_status); null = all stations. Devices that belong to the station in the simulator now.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
           }
         },
         "required": [
@@ -3961,6 +3997,14 @@
               "null"
             ],
             "default": null
+          },
+          "station": {
+            "description": "Only this station (number from get_status); null = all stations. A controller serving several stations shows only the circuits of this station.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
           }
         }
       },
@@ -3978,6 +4022,13 @@
                 },
                 "name": {
                   "type": "string"
+                },
+                "stations": {
+                  "description": "Stations the device belongs to (numbers from get_status): its own station and, for an AK Signal controller, the stations of its circuits; empty = none.",
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
                 },
                 "protocol": {
                   "description": "AKSIGNAL (binary, class 131) or AKSIGNALUH (text, class 132).",
@@ -4125,14 +4176,14 @@
                   "type": "string"
                 },
                 "lights": {
-                  "description": "Lights of the station (Lights.xml) the controller switches.",
+                  "description": "Lights of the station (Lights.xml) the controller switches; with a station filter only the lights of that station.",
                   "type": "array",
                   "items": {
                     "type": "string"
                   }
                 },
                 "audioLines": {
-                  "description": "Audio lines of the station (Audio.xml) that announce through the controller.",
+                  "description": "Audio lines of the station (Audio.xml) that announce through the controller; with a station filter only those of that station.",
                   "type": "array",
                   "items": {
                     "type": "string"
@@ -4241,6 +4292,7 @@
               "required": [
                 "id",
                 "name",
+                "stations",
                 "protocol",
                 "poweredOff",
                 "lightOn",
@@ -4564,6 +4616,20 @@
               "integer",
               "null"
             ]
+          },
+          "station": {
+            "description": "Station number the board belongs to (from get_status); null = none.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "stations": {
+            "description": "Stations the device belongs to (numbers from get_status): its own station and, for an AK Signal controller, the stations of its circuits; empty = none.",
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
           },
           "manufacturer": {
             "type": "string"
@@ -5717,6 +5783,8 @@
           "line",
           "address",
           "secondAddress",
+          "station",
+          "stations",
           "manufacturer",
           "family",
           "design",
@@ -6636,6 +6704,12 @@
                           "platforms",
                           "station"
                         ]
+                      },
+                      "station": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
@@ -6874,6 +6948,30 @@
           },
           "iniss2": {
             "type": "boolean"
+          },
+          "stations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "audio": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "number",
+                "name"
+              ]
+            }
           }
         },
         "required": [
@@ -6906,6 +7004,14 @@
             "description": "Maximum number of entries (1-200).",
             "type": "integer",
             "default": 50
+          },
+          "station": {
+            "description": "Only entries of this station (number from get_status): its name, or for announcements also its audio line or queue; null = all.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
           }
         }
       },
@@ -7490,6 +7596,14 @@
             "description": "Maximum number of entries (1-200).",
             "type": "integer",
             "default": 50
+          },
+          "station": {
+            "description": "Only entries of this station (number from get_status): its name, or for announcements also its audio line or queue; null = all.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
           }
         }
       },
@@ -7783,6 +7897,12 @@
               "null"
             ]
           },
+          "station": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "backgroundOpacity": {
             "type": "number"
           },
@@ -7899,6 +8019,40 @@
               ]
             }
           },
+          "stations": {
+            "description": "Stations of an INISS2 server, each with its devices; empty when the simulator has no stations.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "number": {
+                  "description": "Station number (SR70); pass it as station to the tools that filter by station.",
+                  "type": "integer"
+                },
+                "name": {
+                  "description": "Station name as the server writes it to its archives.",
+                  "type": "string"
+                },
+                "audio": {
+                  "description": "Audio lines and announcement queues of the station; in the announcement archive they stand for the station.",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "devices": {
+                  "description": "Number of devices of the station; an AK Signal controller counts for every station of its circuits.",
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "number",
+                "name",
+                "audio",
+                "devices"
+              ]
+            }
+          },
           "issues": {
             "description": "Boards with a simulated fault, power outage or manufacturer mismatch; empty when all boards are fine.",
             "type": "array",
@@ -7960,6 +8114,7 @@
         },
         "required": [
           "lines",
+          "stations",
           "issues"
         ]
       },
@@ -8016,6 +8171,14 @@
             "description": "Maximum number of entries (1-200).",
             "type": "integer",
             "default": 50
+          },
+          "station": {
+            "description": "Only entries of this station (number from get_status): its name, or for announcements also its audio line or queue; null = all.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
           }
         }
       },
@@ -8197,6 +8360,14 @@
             "description": "Include the counters of each line per interval (the course over time).",
             "type": "boolean",
             "default": false
+          },
+          "station": {
+            "description": "Only this station (number from get_status); null = all stations. Boards of the station and the lines they are on.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
           }
         }
       },
@@ -8874,6 +9045,12 @@
           },
           "facesAssigned": {
             "type": "integer"
+          },
+          "stationsAdded": {
+            "type": "integer"
+          },
+          "stationsRemoved": {
+            "type": "integer"
           }
         },
         "required": [
@@ -8912,6 +9089,14 @@
             "description": "Include the text rows of each board; false gives a shorter list.",
             "type": "boolean",
             "default": true
+          },
+          "station": {
+            "description": "Only this station (number from get_status); null = all stations.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
           }
         }
       },
@@ -8935,6 +9120,13 @@
                 },
                 "address": {
                   "type": "integer"
+                },
+                "stations": {
+                  "description": "Stations the device belongs to (numbers from get_status): its own station and, for an AK Signal controller, the stations of its circuits; empty = none.",
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
                 },
                 "manufacturer": {
                   "type": "string"
@@ -8986,6 +9178,7 @@
                 "name",
                 "line",
                 "address",
+                "stations",
                 "manufacturer",
                 "family",
                 "version",
@@ -9562,7 +9755,16 @@
       "description": "Station schemas: plans of the station with drawing elements and the simulator devices placed on them. Use get_schema for the elements.",
       "inputSchema": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "station": {
+            "description": "Only schemas of this station (number from get_status); null = all schemas.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          }
+        }
       },
       "outputSchema": {
         "type": "object",
@@ -9579,6 +9781,13 @@
                 "name": {
                   "description": "Schema name.",
                   "type": "string"
+                },
+                "station": {
+                  "description": "Station of the schema (number from get_status); null = none.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
                 },
                 "width": {
                   "description": "Canvas width in canvas units.",
@@ -9604,6 +9813,7 @@
               "required": [
                 "id",
                 "name",
+                "station",
                 "width",
                 "height",
                 "drawings",
@@ -10200,6 +10410,12 @@
                           "platforms",
                           "station"
                         ]
+                      },
+                      "station": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
@@ -10438,6 +10654,30 @@
           },
           "iniss2": {
             "type": "boolean"
+          },
+          "stations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "audio": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "number",
+                "name"
+              ]
+            }
           }
         },
         "required": [
@@ -12000,6 +12240,14 @@
               "null"
             ],
             "default": null
+          },
+          "station": {
+            "description": "Station of the schema (number from get_status); 0 = none, omit to keep (a new schema has none).",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
           }
         },
         "required": [
@@ -12127,6 +12375,12 @@
           "background": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "station": {
+            "type": [
+              "integer",
               "null"
             ]
           },
@@ -12710,6 +12964,13 @@
           "name": {
             "type": "string"
           },
+          "stations": {
+            "description": "Stations the device belongs to (numbers from get_status): its own station and, for an AK Signal controller, the stations of its circuits; empty = none.",
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
           "protocol": {
             "description": "AKSIGNAL (binary, class 131) or AKSIGNALUH (text, class 132).",
             "type": "string"
@@ -12856,14 +13117,14 @@
             "type": "string"
           },
           "lights": {
-            "description": "Lights of the station (Lights.xml) the controller switches.",
+            "description": "Lights of the station (Lights.xml) the controller switches; with a station filter only the lights of that station.",
             "type": "array",
             "items": {
               "type": "string"
             }
           },
           "audioLines": {
-            "description": "Audio lines of the station (Audio.xml) that announce through the controller.",
+            "description": "Audio lines of the station (Audio.xml) that announce through the controller; with a station filter only those of that station.",
             "type": "array",
             "items": {
               "type": "string"
@@ -12972,6 +13233,7 @@
         "required": [
           "id",
           "name",
+          "stations",
           "protocol",
           "poweredOff",
           "lightOn",
@@ -13061,6 +13323,14 @@
               "null"
             ],
             "default": null
+          },
+          "station": {
+            "description": "Station the board belongs to (number from get_status); 0 = none.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
           }
         },
         "required": [
@@ -13089,6 +13359,20 @@
               "integer",
               "null"
             ]
+          },
+          "station": {
+            "description": "Station number the board belongs to (from get_status); null = none.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "stations": {
+            "description": "Stations the device belongs to (numbers from get_status): its own station and, for an AK Signal controller, the stations of its circuits; empty = none.",
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
           },
           "manufacturer": {
             "type": "string"
@@ -14242,6 +14526,8 @@
           "line",
           "address",
           "secondAddress",
+          "station",
+          "stations",
           "manufacturer",
           "family",
           "design",
@@ -14328,6 +14614,20 @@
               "null"
             ]
           },
+          "station": {
+            "description": "Station number the board belongs to (from get_status); null = none.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "stations": {
+            "description": "Stations the device belongs to (numbers from get_status): its own station and, for an AK Signal controller, the stations of its circuits; empty = none.",
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
           "manufacturer": {
             "type": "string"
           },
@@ -15480,6 +15780,8 @@
           "line",
           "address",
           "secondAddress",
+          "station",
+          "stations",
           "manufacturer",
           "family",
           "design",
@@ -15942,6 +16244,20 @@
               "null"
             ]
           },
+          "station": {
+            "description": "Station number the board belongs to (from get_status); null = none.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "stations": {
+            "description": "Stations the device belongs to (numbers from get_status): its own station and, for an AK Signal controller, the stations of its circuits; empty = none.",
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
           "manufacturer": {
             "type": "string"
           },
@@ -17094,6 +17410,8 @@
           "line",
           "address",
           "secondAddress",
+          "station",
+          "stations",
           "manufacturer",
           "family",
           "design",
@@ -17346,6 +17664,20 @@
               "null"
             ]
           },
+          "station": {
+            "description": "Station number the board belongs to (from get_status); null = none.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "stations": {
+            "description": "Stations the device belongs to (numbers from get_status): its own station and, for an AK Signal controller, the stations of its circuits; empty = none.",
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
           "manufacturer": {
             "type": "string"
           },
@@ -18498,6 +18830,8 @@
           "line",
           "address",
           "secondAddress",
+          "station",
+          "stations",
           "manufacturer",
           "family",
           "design",

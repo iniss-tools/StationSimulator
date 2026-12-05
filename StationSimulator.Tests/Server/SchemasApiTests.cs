@@ -43,10 +43,13 @@ public sealed class SchemasApiTests
         Assert.AreEqual("Nástupištia", schema.Name);
         Assert.AreEqual(3, schema.Elements.Count);
 
-        var changed = Schema("Hala") with { Elements = [.. Schema().Elements.Take(1)] };
+        Assert.IsNull(schema.Station);
+
+        // stanica servera INISS2, ktoru schema zobrazuje
+        var changed = Schema("Hala") with { Elements = [.. Schema().Elements.Take(1)], Station = 5400010 };
         Assert.AreEqual(HttpStatusCode.NoContent, (await client.PutAsJsonAsync($"/api/schemas/{schema.Id}", changed, TestContext.CancellationToken)).StatusCode);
         var list = (await client.GetFromJsonAsync<StationSchemaDto[]>("/api/schemas", TestContext.CancellationToken))!;
-        Assert.AreEqual("Hala", list.Single().Name);
+        Assert.AreEqual(("Hala", 5400010), (list.Single().Name, list.Single().Station));
         Assert.AreEqual(SchemaElementKind.Platform, list.Single().Elements.Single().Kind);
 
         var audit = await client.GetFromJsonAsync<AuditPageDto>("/api/audit?limit=50", TestContext.CancellationToken);
@@ -69,6 +72,7 @@ public sealed class SchemasApiTests
         var noName = await client.PostAsJsonAsync("/api/schemas", Schema(" "), TestContext.CancellationToken);
         Assert.AreEqual(HttpStatusCode.BadRequest, noName.StatusCode);
         Assert.AreEqual("schema.name", await CodeOf(noName));
+        Assert.AreEqual("schema.station", await CodeOf(await client.PostAsJsonAsync("/api/schemas", Schema() with { Station = 0 }, TestContext.CancellationToken)));
 
         var board = new SchemaElementDto { Id = 1, Kind = SchemaElementKind.Board, Width = 100, Height = 20 };
         var noDevice = await client.PostAsJsonAsync("/api/schemas", Schema() with { Elements = [board] }, TestContext.CancellationToken);

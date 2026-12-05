@@ -1,9 +1,11 @@
 // Monitor hlaseni: zivy zoznam hlaseni INISSu z najnovsieho denneho archivu REP (ako archiv hlaseni, len priebezne).
-// Najnovsie navrch, nove sa chvilu zvyraznia; vyber podla vlaku a textu, pozastavenie zoznamu pri citani.
+// Najnovsie navrch, nove sa chvilu zvyraznia; vyber podla vlaku a textu (a stanice zvolenej v zahlavi), pozastavenie
+// zoznamu pri citani.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Pause, Play, TriangleAlert } from "lucide-react";
 import { errorText, getReportMonitorOptions, PERMISSIONS, useCan, type ReportArchiveEntryDto } from "@/api";
+import { useStationDto } from "@/app/station-choice";
 import { PageHeader } from "@/components/common/page-header";
 import { StatusBadge } from "@/components/common/status-badge";
 import { DataTable } from "@/components/data-table/data-table";
@@ -13,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useNow } from "@/hooks/use-now";
 import { t } from "@/i18n";
+import { isStationPlace } from "@/lib/stations";
 import { dayText, reportColumns } from "./archive-columns";
 import { matchesReport, MONITOR_LIMIT } from "./report-monitor";
 
@@ -24,6 +27,8 @@ type Row = ReportArchiveEntryDto & { seq: number };
 
 export function ReportMonitorPage() {
   const can = useCan();
+  // zive hlasenia prichadzaju pre cely server - stanicu filtruje az zoznam
+  const station = useStationDto();
   const query = useQuery(getReportMonitorOptions({ query: { limit: MONITOR_LIMIT } }));
   const monitor = query.data;
   const [train, setTrain] = useState("");
@@ -45,7 +50,7 @@ export function ReportMonitorPage() {
     lastTotal.current = { date: monitor.date, total: monitor.total };
   }, [monitor]);
 
-  const shown = (frozen?.rows ?? rows).filter((e) => matchesReport(e, train, text));
+  const shown = (frozen?.rows ?? rows).filter((e) => matchesReport(e, train, text) && (station === null || isStationPlace(station, e.station)));
   const pending = frozen && monitor ? monitor.total - frozen.total : 0;
   const columns = useMemo(() => reportColumns(), []);
   const isNew = (row: Row) => !frozen && highlight !== null && now < highlight.until && row.seq >= highlight.from;

@@ -212,6 +212,25 @@ public class ApplicationPipelineTests
     }
 
     [TestMethod]
+    public async Task StanicaTabule_LenZnama()
+    {
+        await using var provider = Create(out var simulator, out _);
+        using var scope = provider.CreateScope();
+        var handler = scope.ServiceProvider.GetRequiredService<ICommandHandler<SetBoardCommand>>();
+        simulator.SetLine(new LineConfig(1, 4, "TCP://127.0.0.1:47101"));
+        simulator.ImportStation(new StationImport { Stations = [new StationConfig(5400010, "Lipovec")] });
+
+        var unknown = await handler.Handle(new SetBoardCommand(1, 1, new SetBoardRequest { Manufacturer = "ELEN", Station = 5400020 }), CancellationToken.None);
+        var invalid = await handler.Handle(new SetBoardCommand(1, 1, new SetBoardRequest { Manufacturer = "ELEN", Station = 0 }), CancellationToken.None);
+        var known = await handler.Handle(new SetBoardCommand(1, 1, new SetBoardRequest { Manufacturer = "ELEN", Station = 5400010 }), CancellationToken.None);
+
+        Assert.AreEqual(BoardErrors.Station, unknown.Error.Code);
+        Assert.AreEqual(BoardErrors.Station, ((ValidationError)invalid.Error).Errors.Single().Code);
+        Assert.IsTrue(known.IsSuccess);
+        Assert.AreEqual(5400010, simulator.Read(s => s.FindBoard("1-1"))!.Station);
+    }
+
+    [TestMethod]
     public async Task NeplatnyProfilTabule_KodyChyb()
     {
         await using var provider = Create(out _, out _);

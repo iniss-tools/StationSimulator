@@ -4,6 +4,7 @@ import { backgroundFileName, fromBase64, parseSchemaFile, schemaFileName, toBase
 
 const schema: StationSchemaRequest = {
   name: "Nástupištia",
+  station: null,
   width: 800,
   height: 400,
   elements: [],

@@ -391,6 +391,115 @@ public sealed class Iniss2StationsTests
     }
 
     [TestMethod]
+    public void Read_StationsOnceWithNamesOfServer()
+    {
+        // stanica v dvoch grafikonoch je jedna; nazov z GV.stanice.XML prveho grafikonu, inak z priecinka bez cisla
+        Write("DirList.xml", """
+            <DL>
+              <g n="2030"><i s="5400010" d="01 Lipovec" /><i s="5400020" d="02 Horany" /></g>
+              <g n="2031"><i s="5400010" d="05 Lipovec" /></g>
+            </DL>
+            """);
+        Write(@"2031\05 Lipovec\SR70.TXT", "5400010\r\n");
+        Write(@"2030\GV.stanice.XML", """<ST><s k="5400010" n="Lipovec mesto" /></ST>""");
+        Write(@"2031\GV.stanice.XML", """<ST><s k="5400010" n="Lipovec stare" /><s k="5400020" n="Horany zastavka" /></ST>""");
+
+        var station = Read();
+
+        CollectionAssert.AreEqual(new[] { (5400010, "Lipovec mesto"), (5400020, "Horany zastavka") }, station.Stations.Select(s => (s.Number, s.Name)).ToArray());
+        Assert.AreEqual(5400010, station.Lines[0].Tables[0].Station, "tabula s rovnakou adresou v druhej stanici ostane prvej");
+        Assert.AreEqual(5400010, station.Unserved.Single().Station);
+    }
+
+    [TestMethod]
+    public void Read_StationNameFromFolderWithoutNumber()
+    {
+        var station = Read();
+
+        CollectionAssert.AreEqual(new[] { (5400010, "Lipovec"), (5400020, "Horany") }, station.Stations.Select(s => (s.Number, s.Name)).ToArray());
+    }
+
+    [TestMethod]
+    public void Read_StationAudioLinesAndQueues()
+    {
+        // miesto udalosti v archive hlaseni je aj audio linka alebo fronta; spolocna fronta patri obom staniciam
+        Write("Audio.xml", """
+            <AUDIO>
+              <line st="5400010" jm="Lipovec" fr="Lipovec" />
+              <line st="5400010" jm="Lipovec podchod" fr="Spolocna" />
+              <line st="5400020" jm="Horany" fr="spolocna" />
+              <line st="0" jm="Bez stanice" fr="*" />
+            </AUDIO>
+            """);
+        var simulator = new Simulator();
+
+        var station = Read();
+        simulator.ImportStation(RequestMapper.ToImport(InissStations.ToRequest(station)));
+
+        CollectionAssert.AreEqual(new[] { "Lipovec", "Lipovec podchod", "Spolocna" }, station.Stations[0].Audio.ToArray());
+        CollectionAssert.AreEqual(new[] { "Horany", "spolocna" }, station.Stations[1].Audio.ToArray());
+        var scope = simulator.Read(s => s.ScopeOf(5400020))!;
+        Assert.IsTrue(scope.IsPlace("SPOLOCNA"));
+        Assert.IsTrue(scope.IsPlace(" Horany "));
+        Assert.IsTrue(scope.IsPlace("5400020"), "stanica bez nazvu ma v archive cislo");
+        Assert.IsFalse(scope.IsPlace("Lipovec podchod"));
+        Assert.IsFalse(scope.IsPlace("*"));
+    }
+
+    [TestMethod]
+    public void Import_DevicesGetStationsAndControllerOfOneStation()
+    {
+        Write("CommLines.xml", """
+            <CommLines>
+              <line k="Tabule" typ="UDP_CLIENT" protocol="ITP" line="10.0.0.1:10001" />
+              <line k="Svetlo" typ="TCP_CLIENT" protocol="AKSIGNAL" line="10.0.0.2:20" />
+            </CommLines>
+            """);
+        Write("Lights.xml", """
+            <Lights>
+              <l st="5400010" jm="Nástupište 1" lin="Svetlo" addr="3" />
+              <l st="5400010" jm="Nástupište 2" lin="Svetlo" addr="4" />
+              <l st="5400020" jm="Horany" lin="Svetlo" addr="4" />
+            </Lights>
+            """);
+        var simulator = new Simulator();
+
+        var request = InissStations.ToRequest(Read());
+        var result = simulator.ImportStation(RequestMapper.ToImport(request));
+
+        Assert.AreEqual(2, result.StationsAdded);
+        CollectionAssert.AreEqual(new[] { (5400010, "Lipovec"), (5400020, "Horany") },
+            simulator.Read(s => s.Stations.Select(x => (x.Number, x.Name)).ToArray()));
+        Assert.AreEqual(5400010, simulator.Read(s => s.FindBoard("1-2"))!.Station);
+        Assert.AreEqual(5400010, simulator.Read(s => s.FindBoard("2-3"))!.Station, "ustredna jednej stanice");
+        var shared = simulator.Read(s => s.FindBoard("2-4"))!;
+        Assert.IsNull(shared.Station, "ustredna dvoch stanic nema jednu stanicu");
+        CollectionAssert.AreEqual(new[] { 5400010, 5400020 }, shared.Stations.ToArray());
+        Assert.IsTrue(shared.BelongsTo(5400020));
+        // rozsah stanice: jej tabule a ustredna, linky s nimi
+        var scope = simulator.Read(s => s.ScopeOf(5400020))!;
+        Assert.IsTrue(scope.HasBoard("2-4"));
+        Assert.IsFalse(scope.HasBoard(1, 2));
+        Assert.IsTrue(scope.HasLine(2));
+        Assert.IsFalse(scope.HasLine(1));
+        Assert.IsNull(simulator.Read(s => s.ScopeOf(5400030)));
+    }
+
+    [TestMethod]
+    public void Import_Iniss3KeepsStations()
+    {
+        var simulator = new Simulator();
+        simulator.ImportStation(RequestMapper.ToImport(InissStations.ToRequest(Read())));
+
+        var request = InissStations.ToRequest(Read() with { Iniss2 = false });
+        var result = simulator.ImportStation(RequestMapper.ToImport(request));
+
+        Assert.IsNull(request.Stations);
+        Assert.AreEqual(0, result.StationsRemoved);
+        Assert.AreEqual(2, simulator.Read(s => s.Stations.Count()));
+    }
+
+    [TestMethod]
     public void Redirect_ControllerLinesToo()
     {
         Write("CommLines.xml", """

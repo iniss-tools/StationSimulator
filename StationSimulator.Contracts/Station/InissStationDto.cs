@@ -29,4 +29,7 @@ public sealed record InissStationDto(
 
     /// <summary>Instalacia je server INISS2 - linky ma v CommLines.xml, nie v sekciach Driver.</summary>
     public bool Iniss2 { get; init; }
+
+    /// <summary>Server INISS2: stanice z DirList.xml (kazda raz, aj ked je vo viacerych grafikonoch); pri INISS 3.39 prazdne.</summary>
+    public IReadOnlyList<StationDto> Stations { get; init; } = [];
 }

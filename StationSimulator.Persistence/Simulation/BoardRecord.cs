@@ -28,4 +28,7 @@ public sealed class BoardRecord
 
     /// <summary>Druha adresa panelu; null = len jedna.</summary>
     public int? SecondAddress { get; set; }
+
+    /// <summary>Cislo stanice (<see cref="StationRecord.Number" />, bez cudzieho kluca); null = bez stanice.</summary>
+    public int? Station { get; set; }
 }

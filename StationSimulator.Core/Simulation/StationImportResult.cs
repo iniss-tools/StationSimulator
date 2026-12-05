@@ -17,4 +17,10 @@ public sealed record StationImportResult(
 {
     /// <summary>Predlohy ciel, ktore tabule z importu dostali (jedna polozka na tabulu).</summary>
     public IReadOnlyList<string> FacesAssigned { get; init; } = [];
+
+    /// <summary>Nove stanice.</summary>
+    public int StationsAdded { get; init; }
+
+    /// <summary>Stanice, ktore v datach uz nie su a nepatri k nim ziadne zariadenie.</summary>
+    public int StationsRemoved { get; init; }
 }

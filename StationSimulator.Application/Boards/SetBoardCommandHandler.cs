@@ -15,6 +15,9 @@ public sealed class SetBoardCommandHandler(Simulator simulator, IFaceRepository 
             return Result.Failure(LineErrors.NotFound(command.Line));
 
         var config = RequestMapper.ToConfig(command.Request, command.Line, command.Address);
+        // stanicu zaklada nacitanie servera INISS2, tabula moze patrit len k znamej
+        if (config.Station is { } station && simulator.Read(s => s.FindStation(station)) is null)
+            return Result.Failure(BoardErrors.StationNotFound(station));
         if (config.Profile.Face is { } face && BoardFaces.FindBuiltIn(face) is null
                                             && await faces.FindAsync(face, cancellationToken).ConfigureAwait(false) is null)
             return Result.Failure(FaceErrors.NotFound(face));

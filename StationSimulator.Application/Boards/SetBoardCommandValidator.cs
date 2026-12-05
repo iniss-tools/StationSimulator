@@ -15,6 +15,7 @@ public sealed class SetBoardCommandValidator : AbstractValidator<SetBoardCommand
             RuleFor(c => c.Request.SecondAddress)
                 .Must((c, second) => second is null || (second is > 0 and < 128 && second != c.Address))
                 .WithErrorCode(BoardErrors.SecondAddress).WithMessage("Second address must be 1-127 and differ from the address.");
+            RuleFor(c => c.Request.Station).GreaterThan(0).WithErrorCode(BoardErrors.Station).When(c => c.Request.Station is not null);
             RuleFor(c => c.Request.Profile).NotNull().WithErrorCode(BoardErrors.Width).SetValidator(new BoardProfileValidator());
             RuleFor(c => c.Request.Fault).NotNull().WithErrorCode(BoardErrors.FaultKind).SetValidator(new BoardFaultValidator());
         });

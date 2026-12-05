@@ -18,4 +18,7 @@ public sealed record InissTableDto(string Name, int Address, string Grafikon, st
 
     /// <summary>Co o cele tabule vedia data stanice; null = tabula nema katalogovu predlohu.</summary>
     public StationFaceDto? Face { get; init; }
+
+    /// <summary>Server INISS2: cislo stanice, v ktorej je tabula definovana; null = INISS 3.39.</summary>
+    public int? Station { get; init; }
 }

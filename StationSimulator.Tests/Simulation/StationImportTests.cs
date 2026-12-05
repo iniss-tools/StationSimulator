@@ -112,4 +112,60 @@ public class StationImportTests
         Assert.AreEqual("Nastupiste 1", sim.Read(s => s.FindBoard("3-5"))!.Name);
         Assert.AreEqual("Od obsluhy", sim.Read(s => s.FindBoard("3-6"))!.Name);
     }
+
+    [TestMethod]
+    public void Stanice_ImportNahradiZoznamAPresunieTabulu()
+    {
+        var sim = new Simulator();
+        sim.ImportStation(Station() with
+        {
+            Stations = [new StationConfig(1, "Alfa"), new StationConfig(2, "Beta"), new StationConfig(3, "Gama")],
+            Boards = [new StationBoard(3, 5, "ELEN16") { Station = 1 }, new StationBoard(4, 12, "LCD1") { Station = 2 }]
+        });
+        sim.SetBoard(new BoardConfig(3, 5, "ELEN16") { Name = "Od obsluhy", Station = 1, Design = "vlastny" });
+
+        // stanica 1 premenovana, tabula 3-5 presunuta do stanice 2, stanica 2 uz v datach nie je, ale ma tabule
+        var result = sim.ImportStation(Station() with
+        {
+            Stations = [new StationConfig(1, " Alfa nova ")],
+            Boards = [new StationBoard(3, 5, "ELEN16") { Station = 2 }]
+        });
+
+        Assert.AreEqual(0, result.StationsAdded);
+        Assert.AreEqual(1, result.StationsRemoved, "Gama bez zariadenia zmizne");
+        CollectionAssert.AreEqual(new[] { (1, "Alfa nova"), (2, "Beta") }, sim.Read(s => s.Stations.Select(x => (x.Number, x.Name)).ToArray()));
+        var board = sim.Read(s => s.FindBoard("3-5"))!;
+        Assert.AreEqual(2, board.Station);
+        Assert.AreEqual("Od obsluhy", board.Name, "nastavenie obsluhy ostane");
+        Assert.AreEqual("vlastny", board.Design);
+        Assert.AreEqual(2, sim.Read(s => s.FindBoard("4-12"))!.Station, "tabula mimo importu ostane v stanici");
+    }
+
+    [TestMethod]
+    public void Stanice_ImportBezStanicIchNemeni()
+    {
+        var sim = new Simulator();
+        sim.ImportStation(Station() with { Stations = [new StationConfig(1, "Alfa")], Boards = [new StationBoard(3, 5, "ELEN16") { Station = 1 }] });
+
+        var result = sim.ImportStation(Station() with { Boards = [new StationBoard(3, 5, "ELEN16")] });
+
+        Assert.AreEqual(0, result.StationsRemoved);
+        Assert.AreEqual(1, sim.Read(s => s.FindBoard("3-5"))!.Station);
+        Assert.AreEqual(1, sim.Read(s => s.Stations.Count()));
+    }
+
+    [TestMethod]
+    public void Stanice_OstanuVNastaveniAPriZmeneTriedyLinky()
+    {
+        var sim = new Simulator();
+        sim.ImportStation(Station() with { Stations = [new StationConfig(1, "Alfa")], Boards = [new StationBoard(4, 12, "LCD1") { Station = 1 }] });
+        sim.SetLine(new LineConfig(4, 4, "TCP://0.0.0.0:47004") { Manufacturer = "ELEN" });
+
+        var copy = new Simulator();
+        copy.Load(SimulatorConfigJson.Deserialize(SimulatorConfigJson.Serialize(sim.ToConfig())));
+
+        Assert.AreEqual(1, sim.Read(s => s.FindBoard("4-12"))!.Station, "nova rodina linky");
+        Assert.AreEqual(1, copy.Read(s => s.FindBoard("4-12"))!.Station);
+        CollectionAssert.AreEqual(new[] { (1, "Alfa") }, copy.Read(s => s.Stations.Select(x => (x.Number, x.Name)).ToArray()));
+    }
 }

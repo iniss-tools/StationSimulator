@@ -30,9 +30,11 @@ public static class BoardTools
         IQueryHandler<GetBoardTextsQuery, IReadOnlyList<BoardTextDto>> texts,
         [Description("Only boards on this line.")] int? line = null,
         [Description("Include the text rows of each board; false gives a shorter list.")] bool includeText = true,
+        [Description(StationFilter.Description)] int? station = null,
         CancellationToken cancellationToken = default)
     {
-        var boards = (await state.Handle(new GetStateQuery(), cancellationToken)).ValueOrThrow().Boards.Where(b => line is null || b.Line == line).ToList();
+        var all = (await state.Handle(new GetStateQuery(), cancellationToken)).ValueOrThrow();
+        var boards = StationFilter.Boards(all, station).Where(b => line is null || b.Line == line).ToList();
         var rows = includeText ? (await texts.Handle(new GetBoardTextsQuery(line), cancellationToken)).ValueOrThrow() : null;
         return McpMapper.ToBoards(boards, rows);
     }
@@ -81,11 +83,13 @@ public static class BoardTools
         [Description("Number of rows.")] int? rows = null,
         [Description("Height of one row in dots.")] int? rowHeight = null,
         [Description("Second address of a two-sided board; 0 = none.")] int? secondAddress = null,
+        [Description("Station the board belongs to (number from get_status); 0 = none.")] int? station = null,
         CancellationToken cancellationToken = default)
     {
         var id = BoardId(line, address);
         var current = await board.Handle(new GetBoardQuery(id), cancellationToken);
-        var request = McpRequests.Board(current.IsSuccess ? current.Value : null, line, address, manufacturer, name, width, rows, rowHeight, secondAddress);
+        var request = McpRequests.Board(current.IsSuccess ? current.Value : null, line, address, manufacturer, name, width, rows, rowHeight, secondAddress,
+            station);
         (await handler.Handle(new SetBoardCommand(line, address, request), cancellationToken)).ThrowIfFailed();
         return await Detail(board, texts, designs, id, false, cancellationToken);
     }

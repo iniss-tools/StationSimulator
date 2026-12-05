@@ -1,4 +1,4 @@
-// Ram aplikacie: bocny panel, zahlavie s nazvom polozky menu, kartami jej stranok a stavom spojenia, nova verzia simulatora, obsah stranky (ak na nu
+// Ram aplikacie: bocny panel, zahlavie s nazvom polozky menu, kartami jej stranok, vyberom stanice a stavom spojenia, nova verzia simulatora, obsah stranky (ak na nu
 // ma pouzivatel pravo), nove rozhranie na serveri, upozornenia na vypadky liniek a zvuk hlaseni.
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
 import { CircleAlert } from "lucide-react";
@@ -11,6 +11,7 @@ import { useLineAlerts } from "./line-alerts";
 import { cn } from "@/lib/utils";
 import { allowedPages, navPage } from "./navigation";
 import { SoundToggle } from "./sound/SoundToggle";
+import { StationSelect } from "./StationSelect";
 import { useAnnouncementSound } from "./sound/use-announcement-sound";
 import { UpdateBanner } from "./update-banner";
 import { WebUpdateBanner } from "./WebUpdateBanner";
@@ -53,7 +54,8 @@ export function AppShell() {
               ))}
             </nav>
           )}
-          <div className="ml-auto shrink-0">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {current?.page.stations && allowed && <StationSelect />}
             <SoundToggle />
           </div>
         </header>

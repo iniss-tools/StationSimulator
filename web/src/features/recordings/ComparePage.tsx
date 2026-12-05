@@ -16,6 +16,7 @@ import {
   type ComparisonStepDto,
   type RecordingSideDto,
 } from "@/api";
+import { useStation } from "@/app/station-choice";
 import { CheckField } from "@/components/common/form-field";
 import { FormDialog } from "@/components/common/form-dialog";
 import { OptionSelect } from "@/components/common/option-select";
@@ -196,7 +197,9 @@ export function ComparePage() {
   const recordings = useQuery(getRecordingsOptions()).data?.items ?? [];
   const names = [...recordings].sort((x, y) => y.created.localeCompare(x.created)).map((r) => r.name);
   const ready = a !== "" && b !== "" && a !== b;
-  const comparison = useQuery({ ...compareRecordingsOptions({ query: { a, b } }), enabled: ready });
+  // pri zvolenej stanici len jej zariadenia (podla stanic zariadeni simulatora teraz)
+  const station = useStation();
+  const comparison = useQuery({ ...compareRecordingsOptions({ query: { a, b, station: station ?? undefined } }), enabled: ready });
   const [onlyDifferent, setOnlyDifferent] = useState(true);
   const [shown, setShown] = useState<Shown | null>(null);
 

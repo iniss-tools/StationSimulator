@@ -42,10 +42,11 @@ public static class RecordingTools
         [Description("Only this board or announcement device (id \"line-address\").")] string? board = null,
         [Description("Leave out boards, announcement sequences and steps that are the same in both recordings.")] bool onlyDifferences = true,
         [Description("Maximum number of steps per board or announcement sequence (1-500).")] int maxSteps = 50,
+        [Description(StationFilter.Description + " Devices that belong to the station in the simulator now.")] int? station = null,
         CancellationToken cancellationToken = default)
     {
         McpResults.CheckLimit(maxSteps, MaxSteps, "recording.maxSteps");
-        var comparison = (await handler.Handle(new CompareRecordingsQuery(a, b), cancellationToken)).ValueOrThrow();
+        var comparison = (await handler.Handle(new CompareRecordingsQuery(a, b, station), cancellationToken)).ValueOrThrow();
         if (board is not null && comparison.Boards.All(c => c.Id != board) && comparison.Announcements.All(c => c.Id != board))
             throw new McpException($"recording.boardNotFound: Board '{board}' is in neither recording.");
         return McpMapper.ToComparison(comparison, board, onlyDifferences, maxSteps);

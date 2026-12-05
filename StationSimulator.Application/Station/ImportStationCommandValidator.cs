@@ -31,7 +31,16 @@ public sealed class ImportStationCommandValidator : AbstractValidator<ImportStat
                 board.RuleFor(b => b.Flaps).Must(Boards.FlapProfileRules.IsValid).WithErrorCode("station.flaps");
                 board.RuleFor(b => b.FlapRecords).InclusiveBetween(1, 64).WithErrorCode("station.flaps");
                 board.RuleFor(b => b.Face).Must(IsValidFace).WithErrorCode("station.face");
+                board.RuleFor(b => b.Station).GreaterThan(0).WithErrorCode("station.number").When(b => b.Station is not null);
             });
+            RuleForEach(c => c.Request.Stations).ChildRules(station =>
+            {
+                station.RuleFor(s => s.Number).GreaterThan(0).WithErrorCode("station.number");
+                station.RuleFor(s => s.Name).NotNull().MaximumLength(100).WithErrorCode("station.name");
+                station.RuleFor(s => s.Audio).Must(a => a is null || a.Count <= 100 && a.All(x => x is { Length: <= 100 })).WithErrorCode("station.audio");
+            }).When(c => c.Request.Stations is not null);
+            RuleFor(c => c.Request.Stations).Must(s => s!.Select(x => x?.Number).Distinct().Count() == s!.Count)
+                .WithErrorCode("station.number").WithMessage("Station numbers must be unique.").When(c => c.Request.Stations is not null);
             RuleFor(c => c.Request.FaceLanguage).IsInEnum().WithErrorCode("station.face");
         });
     }

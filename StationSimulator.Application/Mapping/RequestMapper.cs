@@ -38,7 +38,8 @@ public static partial class RequestMapper
             Profile = ToProfile(request.Profile),
             Design = string.IsNullOrWhiteSpace(request.Design) ? null : request.Design,
             Fault = ToFault(request.Fault),
-            SecondAddress = request.SecondAddress
+            SecondAddress = request.SecondAddress,
+            Station = request.Station
         };
     }
 
@@ -199,9 +200,11 @@ public static partial class RequestMapper
                 Name = b.Name, Flaps = b.Flaps is { } f ? ToFlaps(f) : null, FlapRecords = b.FlapRecords,
                 Width = b.Face is { Width: > 0 } face && b.Flaps is null ? Math.Max(face.Width, face.Columns.Select(c => c.End).DefaultIfEmpty().Max()) : 0,
                 Rows = b.Face is { Width: > 0 } rows && b.Flaps is null ? Math.Max(1, rows.Records) * Math.Max(1, rows.LinesPerRecord) : 0,
-                AkSignal = b.Lights is { Count: > 0 } || b.Audio is { Count: > 0 } ? ToAkSignal(b.Lights ?? [], b.Audio ?? []) : null
+                AkSignal = b.Lights is { Count: > 0 } || b.Audio is { Count: > 0 } ? ToAkSignal(b.Lights ?? [], b.Audio ?? []) : null,
+                Station = b.Station
             }).ToList(),
-            FacesForExisting = request.FacesForExisting
+            FacesForExisting = request.FacesForExisting,
+            Stations = request.Stations?.Select(s => new StationConfig(s.Number, s.Name) { Audio = s.Audio ?? [] }).ToList()
         };
     }
 }

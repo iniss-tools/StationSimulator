@@ -36,6 +36,7 @@ public sealed class Simulator
     private readonly Lock _lock = new();
     private readonly SortedDictionary<int, SimLine> _lines = [];
     private readonly Dictionary<string, SimBoard> _boards = [];
+    private readonly SortedDictionary<int, StationConfig> _stations = [];
     private readonly LinkedList<FrameRecord> _log = [];
     private readonly TimeProvider _time;
     private readonly TrafficCollector _traffic = new();
@@ -127,6 +128,18 @@ public sealed class Simulator
     /// <summary>Linka podla cisla (citat pod <see cref="Read{T}" />).</summary>
     public SimLine? FindLine(int number) => _lines.GetValueOrDefault(number);
 
+    /// <summary>Stanice podla cisla (citat pod <see cref="Read{T}" />).</summary>
+    public IEnumerable<StationConfig> Stations => _stations.Values;
+
+    /// <summary>Stanica podla cisla (citat pod <see cref="Read{T}" />).</summary>
+    public StationConfig? FindStation(int number) => _stations.GetValueOrDefault(number);
+
+    /// <summary>Zariadenia, linky a miesta stanice v tejto chvili; null = taka stanica nie je (citat pod <see cref="Read{T}" />).</summary>
+    public StationScope? ScopeOf(int number) =>
+        _stations.TryGetValue(number, out var station)
+            ? new StationScope(station, _boards.Values.Where(b => b.BelongsTo(number)).Select(b => (b.Line, b.Address)))
+            : null;
+
     /// <summary>Tabula podla identifikatora (citat pod <see cref="Read{T}" />).</summary>
     public SimBoard? FindBoard(string id) => _boards.GetValueOrDefault(id);
 
@@ -152,10 +165,13 @@ public sealed class Simulator
         {
             _lines.Clear();
             _boards.Clear();
+            _stations.Clear();
             foreach (var line in config.Lines)
                 AddLineCore(line);
             foreach (var board in config.Boards)
                 AddBoardCore(board);
+            foreach (var station in config.Stations)
+                AddStationCore(station);
         }
 
         Raise([new StructureChanged()]);
@@ -174,8 +190,9 @@ public sealed class Simulator
                 }).ToList(),
                 Boards = Boards.Select(b => new BoardConfig(b.Line, b.Address, b.ManufacturerKey)
                 {
-                    Name = b.Name, Profile = b.Profile, Design = b.Design, Fault = b.Fault, SecondAddress = b.SecondAddress
-                }).ToList()
+                    Name = b.Name, Profile = b.Profile, Design = b.Design, Fault = b.Fault, SecondAddress = b.SecondAddress, Station = b.Station
+                }).ToList(),
+                Stations = _stations.Values.ToList()
             };
         }
     }
@@ -194,12 +211,13 @@ public sealed class Simulator
     /// <summary>
     /// Zalozi linky a tabule stanice: chybajuce linky prida (samoucenie zapnute), existujucim zmeni triedu a port
     /// (nazov, rezim a zrkadlo ostanu), chybajuce tabule prida s profilom podla vyrobcu, ktory sa zvacsi podla obsahu;
-    /// tabule, ktore uz su, necha tak, ako ich obsluha nastavila.
+    /// tabule, ktore uz su, necha tak, ako ich obsluha nastavila. Stanice servera INISS2 su data - tabule z importu dostanu
+    /// stanicu podla nich (aj ked uz su) a stanica bez zariadenia, ktora v datach nie je, zmizne.
     /// </summary>
     public StationImportResult ImportStation(StationImport import)
     {
         ArgumentNullException.ThrowIfNull(import);
-        int linesAdded = 0, linesUpdated = 0, boardsAdded = 0, boardsKept = 0;
+        int linesAdded = 0, linesUpdated = 0, boardsAdded = 0, boardsKept = 0, stationsAdded = 0, stationsRemoved = 0;
         var unsupported = new List<int>();
         var skipped = new List<string>();
         var faces = new List<string>();
@@ -258,6 +276,13 @@ public sealed class Simulator
 
                 if (_boards.TryGetValue(SimBoard.MakeId(board.Line, board.Address), out var existing))
                 {
+                    // stanica je data servera - pri presune tabule do inej stanice sa zmeni, ostatne nastavenie ostane
+                    if (import.Stations is not null && existing.Station != board.Station)
+                    {
+                        existing.Station = board.Station;
+                        existing.Version++;
+                    }
+
                     // zoznamy listov su data stanice, nie nastavenie obsluhy - prevezmu sa aj pre tabulu, ktora uz je
                     if (board.Flaps is { } flaps && existing.Display is FlapDisplay)
                     {
@@ -318,13 +343,52 @@ public sealed class Simulator
                     faces.Add(newFace);
                 }
 
-                AddBoardCore(new BoardConfig(board.Line, board.Address, key) { Name = board.Name, Profile = profile });
+                AddBoardCore(new BoardConfig(board.Line, board.Address, key) { Name = board.Name, Profile = profile, Station = board.Station });
                 boardsAdded++;
             }
+
+            if (import.Stations is { } stations)
+                (stationsAdded, stationsRemoved) = ReplaceStationsCore(stations);
         }
 
         Raise([new StructureChanged()]);
-        return new StationImportResult(linesAdded, linesUpdated, boardsAdded, boardsKept, unsupported, skipped) { FacesAssigned = faces };
+        return new StationImportResult(linesAdded, linesUpdated, boardsAdded, boardsKept, unsupported, skipped)
+        {
+            FacesAssigned = faces, StationsAdded = stationsAdded, StationsRemoved = stationsRemoved
+        };
+    }
+
+    /// <summary>
+    /// Stanice zo servera nahradia zoznam (premenovana stanica dostane novy nazov); stanica, ktora v datach nie je, ostane,
+    /// kym k nej patri zariadenie.
+    /// </summary>
+    private (int Added, int Removed) ReplaceStationsCore(List<StationConfig> stations)
+    {
+        var added = 0;
+        var imported = new HashSet<int>();
+        foreach (var station in stations.Where(s => s.Number > 0 && imported.Add(s.Number)))
+        {
+            if (!_stations.ContainsKey(station.Number))
+                added++;
+            AddStationCore(station);
+        }
+
+        var used = _boards.Values.SelectMany(b => b.Stations).ToHashSet();
+        var removed = _stations.Keys.Where(n => !imported.Contains(n) && !used.Contains(n)).ToList();
+        foreach (var number in removed)
+            _stations.Remove(number);
+        return (added, removed.Count);
+    }
+
+    private void AddStationCore(StationConfig station)
+    {
+        if (station.Number <= 0)
+            throw new ArgumentOutOfRangeException(nameof(station), station.Number, "Station number must be positive.");
+        _stations[station.Number] = station with
+        {
+            Name = station.Name.Trim(),
+            Audio = station.Audio.Select(a => a.Trim()).Where(a => a.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+        };
     }
 
     /// <summary>Profil s celom z importu stanice.</summary>
@@ -783,6 +847,12 @@ public sealed class Simulator
                 AddBoardCore(board);
                 changed = true;
             }
+
+            foreach (var station in config.Stations.Where(s => s.Number > 0 && !_stations.ContainsKey(s.Number)))
+            {
+                AddStationCore(station);
+                changed = true;
+            }
         }
 
         if (changed)
@@ -844,6 +914,7 @@ public sealed class Simulator
             _boards[board.Id] = new SimBoard(board.Line, board.Address, board.Name, board.ManufacturerKey, board.Profile, display)
             {
                 SecondAddress = board.SecondAddress,
+                Station = board.Station,
                 Design = board.Design,
                 Fault = board.Fault,
                 AutoCreated = board.AutoCreated,
@@ -868,6 +939,7 @@ public sealed class Simulator
         var board = new SimBoard(config.Line, config.Address, config.Name, config.Manufacturer, config.Profile, display)
         {
             SecondAddress = config.SecondAddress is > 0 and < 128 && config.SecondAddress != config.Address ? config.SecondAddress : null,
+            Station = config.Station is > 0 ? config.Station : null,
             Design = config.Design,
             Fault = config.Fault,
             AutoCreated = old?.AutoCreated ?? false,

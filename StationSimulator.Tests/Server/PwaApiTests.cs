@@ -44,8 +44,21 @@ public sealed class PwaApiTests
     }
 
     [TestMethod]
+    public async Task Manifest_KioskTabuliStanice()
+    {
+        await using var server = SimulatorServer.Start();
+        var response = await server.Client().GetAsync("/api/manifest?view=%2Fwall%3Fstation%3D54000&name=Lipovec");
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.AreEqual("/?view=%2Fwall%3Fstation%3D54000", json.RootElement.GetProperty("id").GetString());
+    }
+
+    [TestMethod]
     [DataRow("%2Fusers", "pwa.view")]
     [DataRow("https%3A%2F%2Fexample.com", "pwa.view")]
+    [DataRow("%2Fwall%3Fstation%3Dx", "pwa.view")]
+    [DataRow("%2Fwall%3Fboard%3D1", "pwa.view")]
     [DataRow("%2Fwall&key=zly", "pwa.key")]
     public async Task Manifest_LenStrankyKioskuAPlatnyKluc(string query, string code)
     {

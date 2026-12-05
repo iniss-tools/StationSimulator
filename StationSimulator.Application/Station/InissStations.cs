@@ -132,17 +132,31 @@ public static class InissStations
                 continue;
             lines.Add(new StationLineDto(number, line.TableClass, line.SimulatorPort, line.Section) { Transport = line.Transport });
             boards.AddRange(line.Tables.Where(t => t.Manufacturer.Length > 0 && t.Address is >= 0 and <= 255)
-                .Select(t => new StationBoardDto(number, t.Address, t.Manufacturer, t.Name) { Flaps = t.Flaps, FlapRecords = t.FlapRecords, Face = t.Face }));
+                .Select(t => new StationBoardDto(number, t.Address, t.Manufacturer, t.Name)
+                {
+                    Flaps = t.Flaps, FlapRecords = t.FlapRecords, Face = t.Face, Station = t.Station
+                }));
             boards.AddRange(line.Amplifiers.Select(a => new StationBoardDto(number, a.Address, AmplifierManufacturer, a.Name)));
-            boards.AddRange(line.Controllers.Select(c => new StationBoardDto(number, c.Address, c.Manufacturer, c.Name) { Lights = c.Lights, Audio = c.Audio }));
+            boards.AddRange(line.Controllers.Select(c => new StationBoardDto(number, c.Address, c.Manufacturer, c.Name)
+            {
+                Lights = c.Lights, Audio = c.Audio, Station = ControllerStation(c)
+            }));
         }
 
         var xml = station.XmlTables.Where(t => t.Source.Length <= 100 && t.Source.AsSpan().IndexOfAny(InvalidXmlName) < 0).ToList();
         return new StationImportRequest(lines, boards)
         {
             LogFolder = station.LogFolder, XmlTables = xml, FaceLanguage = options?.FaceLanguage ?? StationFaceLanguage.Sk,
-            FacesForExisting = options?.FacesForExisting ?? false
+            FacesForExisting = options?.FacesForExisting ?? false,
+            Stations = station.Iniss2 ? station.Stations : null
         };
+    }
+
+    /// <summary>Stanica ustredne: jedina stanica jej svetiel a audio liniek; pri viacerych patri ku kazdej cez okruhy.</summary>
+    private static int? ControllerStation(InissControllerDto controller)
+    {
+        var stations = controller.Lights.Select(l => l.Station).Concat(controller.Audio.Select(a => a.Station)).Where(s => s > 0).Distinct().ToList();
+        return stations.Count == 1 ? stations[0] : null;
     }
 
     /// <summary>Port linky v simulatore: z TablePort, ak INISS posiela cez TCP (napr. uz presmerovany), inak 47000 + cislo.</summary>

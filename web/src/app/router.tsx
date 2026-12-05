@@ -53,7 +53,15 @@ const boardKiosk = createRoute({
 const wall = createRoute({
   getParentRoute: () => rootRoute,
   path: "/wall",
-  component: () => <BoardKiosk boardId={null} />,
+  // ?station=N = len zariadenia stanice servera INISS2
+  validateSearch: (search: Record<string, unknown>): { station?: number } => {
+    const station = Number(search.station);
+    return { station: Number.isInteger(station) && station > 0 ? station : undefined };
+  },
+  component: function WallRoute() {
+    const { station } = wall.useSearch();
+    return <BoardKiosk boardId={null} station={station ?? null} />;
+  },
 });
 
 const virtualKiosk = createRoute({

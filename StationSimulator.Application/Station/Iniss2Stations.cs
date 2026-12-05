@@ -17,6 +17,7 @@ namespace StationSimulator.Application.Station;
 /// <summary>
 /// Linky a tabule servera INISS2 v rovnakom tvare ako instalacia INISS 3.39: grafikony z DirList.xml, linky z CommLines.xml
 /// a tabule z Tables.xml a TCatalog.xml kazdej stanice. Linky maju v INISS2 textovy kluc, cislo im da poradie v subore.
+/// Stanica je jedna podla cisla SR70, aj ked je vo viacerych grafikonoch; nazov ma ako na serveri (GV.stanice.XML).
 /// </summary>
 public static partial class Iniss2Stations
 {
@@ -53,6 +54,7 @@ public static partial class Iniss2Stations
         IReadOnlyList<CommLine> commLines;
         List<StationTable> tables;
         IReadOnlyList<string> grafikons;
+        List<StationDto> stations;
         Iniss2Devices.Result devices;
         try
         {
@@ -60,8 +62,10 @@ public static partial class Iniss2Stations
             commLines = CommLinesXml.Read(installation.DataDir);
             tables = ReadTables(installation.DataDir, groups);
             grafikons = groups.Select(group => group.Name).ToList();
-            var stations = groups.SelectMany(group => group.Items).Select(item => item.Station).ToHashSet();
-            devices = Iniss2Devices.Resolve(commLines, LightsXml.Read(installation.DataDir), AudioXml.Read(installation.DataDir), stations);
+            var audio = AudioXml.Read(installation.DataDir);
+            stations = ReadStations(installation.DataDir, groups, audio);
+            devices = Iniss2Devices.Resolve(commLines, LightsXml.Read(installation.DataDir), audio,
+                stations.Select(s => s.Number).ToHashSet());
         }
         catch (Exception e) when (e is IOException or FormatException or UnauthorizedAccessException or XmlException)
         {
@@ -83,8 +87,38 @@ public static partial class Iniss2Stations
             Directory.Exists(installation.LogDir), xml)
         {
             Iniss2 = true,
-            DeviceProblems = devices.Problems
+            DeviceProblems = devices.Problems,
+            Stations = stations
         });
+    }
+
+    /// <summary>
+    /// Stanice v poradi DirList.xml, kazda raz. Nazov ako na serveri (archiv, log svetiel): z GV.stanice.XML, inak z priecinka
+    /// stanice bez poradoveho cisla, inak cislo. Audio linky a fronty stanice z Audio.xml su miesta udalosti v archive hlaseni.
+    /// </summary>
+    private static List<StationDto> ReadStations(string dataDir, List<DirListGroup> groups, List<AudioLineDefinition> audio)
+    {
+        var names = GvStationsFile.ReadNames(dataDir, groups);
+
+        return groups.SelectMany(group => group.Items)
+            .DistinctBy(item => item.Station)
+            .Select(item => new StationDto(item.Station, StationName(item, names))
+            {
+                Audio = audio.Where(a => a.Station == item.Station)
+                    .SelectMany(a => new[] { a.Name, a.Queue })
+                    .Where(name => name.Trim().Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList()
+            })
+            .ToList();
+    }
+
+    private static string StationName(DirListItem item, Dictionary<int, string> names)
+    {
+        if (names.TryGetValue(item.Station, out var name) && name.Trim().Length > 0)
+            return name.Trim();
+        var directory = StationPrefix().Replace(item.Directory, "").Trim();
+        return directory.Length > 0 ? directory : item.Station.ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>
@@ -115,7 +149,7 @@ public static partial class Iniss2Stations
                 tables.AddRange(TablesFile.Read(stationDir).Select(table =>
                 {
                     var deviceClass = DeviceClass(table, catalog);
-                    return new StationTable(group.Name, table, deviceClass, ToFace(table, deviceClass, catalog, tracks, station));
+                    return new StationTable(group.Name, item.Station, table, deviceClass, ToFace(table, deviceClass, catalog, tracks, station));
                 }));
             }
         }
@@ -232,7 +266,10 @@ public static partial class Iniss2Stations
         // simulator ma vyrobcov v zapise INISS 3.39 (ELEN16Kam), INISS2 ich pise velkymi pismenami
         var manufacturer = manufacturers.FirstOrDefault(m => string.Equals(m, table.Class, StringComparison.OrdinalIgnoreCase));
 
-        return new InissTableDto(table.Table.Key, table.Table.Address, table.Group, manufacturer ?? table.Class, false, manufacturer is not null, problem) { Face = table.Face };
+        return new InissTableDto(table.Table.Key, table.Table.Address, table.Group, manufacturer ?? table.Class, false, manufacturer is not null, problem)
+        {
+            Face = table.Face, Station = table.Station
+        };
     }
 
     /// <summary>Port linky v simulatore: z presmerovanej adresy, inak 47000 + cislo.</summary>
@@ -245,7 +282,7 @@ public static partial class Iniss2Stations
             : LineEndpoint.DefaultFor(number).Port;
     }
 
-    private sealed record StationTable(string Group, TableDefinition Table, string Class, StationFaceDto? Face);
+    private sealed record StationTable(string Group, int Station, TableDefinition Table, string Class, StationFaceDto? Face);
 
     /// <summary>Poradove cislo pred nazvom stanice v priecinku (<c>01 Lipovec</c>).</summary>
     [GeneratedRegex(@"^\d+\s+", RegexOptions.CultureInvariant)]

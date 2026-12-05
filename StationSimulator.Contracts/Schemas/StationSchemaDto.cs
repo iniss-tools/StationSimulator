@@ -11,6 +11,9 @@ public sealed record StationSchemaDto(int Id, string Name, int Width, int Height
     /// <summary>Verzia obrazka pozadia (GET /api/schemas/{id}/background); null = schema obrazok nema.</summary>
     public string? Background { get; init; }
 
+    /// <summary>Stanica servera INISS2, ktoru schema zobrazuje; null = bez stanice.</summary>
+    public int? Station { get; init; }
+
     /// <summary>Krytie obrazka pozadia 0-1.</summary>
     public double BackgroundOpacity { get; init; } = 0.5;
 

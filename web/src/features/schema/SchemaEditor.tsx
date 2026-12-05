@@ -173,7 +173,7 @@ export function SchemaEditor({ schema, live, onClose }: { schema: StationSchemaD
   const addDevice = (device: DeviceCandidate) => insert([newDevice(device, nextId(form.elements), ...spot(device.width, device.height))]);
   /** Zariadenie pretiahnute zo zoznamu a pustene na platno. */
   const dropDevice = (key: string, x: number, y: number) => {
-    const device = unplacedDevices(live, form.elements).find((d) => deviceKey(d) === key);
+    const device = unplacedDevices(live, form.elements, form.station).find((d) => deviceKey(d) === key);
     if (device) insert([newDevice(device, nextId(form.elements), ...dropPosition(device, x, y, form.width, form.height))]);
   };
   const removeMany = (indices: number[]) => {
@@ -299,7 +299,7 @@ export function SchemaEditor({ schema, live, onClose }: { schema: StationSchemaD
     if (action && run(action)) e.preventDefault();
   };
 
-  const unplaced = unplacedDevices(live, form.elements);
+  const unplaced = unplacedDevices(live, form.elements, form.station);
   // obrazok vybrany v editore sa ukazuje hned, na server ide az pri ulozeni
   const href = form.image === null ? backgroundHref(schema) : form.image === "remove" ? null : form.image.url;
   const background = backgroundAt(href, form);

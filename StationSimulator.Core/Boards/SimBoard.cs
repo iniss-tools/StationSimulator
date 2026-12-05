@@ -32,6 +32,9 @@ public sealed class SimBoard
     /// <summary>Nazov pre obsluhu.</summary>
     public string Name { get; set; }
 
+    /// <summary>Cislo stanice, ku ktorej tabula patri; null = bez stanice. Ustredna patri aj k staniciam svojich okruhov (<see cref="BelongsTo" />).</summary>
+    public int? Station { get; set; }
+
     /// <summary>Kluc vyrobcu (<c>MANUFACTURER_KEY</c>), urcuje variant protokolu.</summary>
     public string ManufacturerKey { get; set; }
 
@@ -69,6 +72,27 @@ public sealed class SimBoard
 
     /// <summary>Zvysi sa pri kazdej zmene obsahu alebo nastavenia.</summary>
     public long Version { get; internal set; }
+
+    /// <summary>Cisla stanic zariadenia: jeho stanica a stanice svetiel a audio liniek ustredne AK Signal.</summary>
+    public IEnumerable<int> Stations
+    {
+        get
+        {
+            var stations = new SortedSet<int>();
+            if (Station is { } station)
+                stations.Add(station);
+            if (Profile.AkSignal is { } controller)
+            {
+                stations.UnionWith(controller.Lights.Select(l => l.Station).Where(s => s > 0));
+                stations.UnionWith(controller.Audio.Select(a => a.Station).Where(s => s > 0));
+            }
+
+            return stations;
+        }
+    }
+
+    /// <summary>Zariadenie patri k stanici: je jej, alebo ustredna obsluhuje jej svetlo ci audio linku.</summary>
+    public bool BelongsTo(int station) => Stations.Contains(station);
 
     /// <summary>Identifikator tabule z linky a adresy.</summary>
     public static string MakeId(int line, int address) => $"{line}-{address}";

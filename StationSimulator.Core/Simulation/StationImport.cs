@@ -11,4 +11,10 @@ public sealed record StationImport
 
     /// <summary>Celo z dat stanice dostanu aj tabule, ktore uz su a celo nemaju (inak len nove tabule).</summary>
     public bool FacesForExisting { get; init; }
+
+    /// <summary>
+    /// Stanice servera INISS2: nahradia zoznam stanic (ostanu len stanice, ku ktorym patri zariadenie) a tabule z importu
+    /// dostanu stanicu z dat. Null = stanice a stanice tabul sa nemenia (INISS 3.39).
+    /// </summary>
+    public List<StationConfig>? Stations { get; init; }
 }

@@ -10,6 +10,8 @@ public sealed record AkSignalController(
     [property: Description("Board id \"line-address\" of the controller.")]
     string Id,
     string Name,
+    [property: Description(StationFilter.DevicesDescription)]
+    IReadOnlyList<int> Stations,
     [property: Description("AKSIGNAL (binary, class 131) or AKSIGNALUH (text, class 132).")]
     string Protocol,
     [property: Description("Simulated power outage: the controller does not answer.")]
@@ -38,9 +40,9 @@ public sealed record AkSignalController(
     string LightState,
     [property: Description("Audio state as the controller would reply now: hex byte (AKSIGNAL) or keys (AKSIGNALUH).")]
     string AudioState,
-    [property: Description("Lights of the station (Lights.xml) the controller switches.")]
+    [property: Description("Lights of the station (Lights.xml) the controller switches; with a station filter only the lights of that station.")]
     IReadOnlyList<string> Lights,
-    [property: Description("Audio lines of the station (Audio.xml) that announce through the controller.")]
+    [property: Description("Audio lines of the station (Audio.xml) that announce through the controller; with a station filter only those of that station.")]
     IReadOnlyList<string> AudioLines,
     [property: Description("Announcements playing now; channel 0 = AKSIGNAL switching, 1 and 2 = AKSIGNALUH channels.")]
     IReadOnlyList<AnnouncementDto> Playing);

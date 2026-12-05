@@ -19,6 +19,7 @@ public static class SchemaErrors
     public const string Opacity = "schema.opacity";
     public const string BackgroundBox = "schema.backgroundBox";
     public const string BackgroundType = "schema.backgroundType";
+    public const string Station = "schema.station";
 
     /// <summary>Najviac prvkov schemy.</summary>
     public const int MaxElements = 1000;

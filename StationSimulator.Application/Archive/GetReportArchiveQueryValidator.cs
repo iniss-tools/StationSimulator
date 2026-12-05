@@ -1,4 +1,5 @@
 using FluentValidation;
+using StationSimulator.Application.Station;
 
 namespace StationSimulator.Application.Archive;
 
@@ -8,5 +9,6 @@ public sealed class GetReportArchiveQueryValidator : AbstractValidator<GetReport
     {
         RuleFor(q => q.Offset).GreaterThanOrEqualTo(0).WithErrorCode(ArchiveErrors.Page);
         RuleFor(q => q.Limit).InclusiveBetween(1, ArchiveErrors.MaxLimit).WithErrorCode(ArchiveErrors.Page);
+        RuleFor(q => q.Station).GreaterThan(0).When(q => q.Station is not null).WithErrorCode(StationErrors.Number);
     }
 }

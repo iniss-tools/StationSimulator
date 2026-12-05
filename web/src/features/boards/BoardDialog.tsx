@@ -19,7 +19,9 @@ import { Button } from "@/components/ui/button";
 import { FieldDescription, FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useStations } from "@/app/station-choice";
 import { boardKind, defaultProfile } from "@/lib/boards";
+import { stationOf, stationOptions, stationValue } from "@/lib/stations";
 import { CHAR_WIDTH } from "@/render/chars";
 import { t } from "@/i18n";
 import { hasCharFonts, usedCharFonts } from "./char-fonts";
@@ -35,6 +37,7 @@ const NONE = "";
 
 export function BoardDialog({ initial, isNew, onClose }: { initial: SetBoardRequest; isNew: boolean; onClose: () => void }) {
   const live = useSimulatorState();
+  const stations = useStations();
   const [config, setConfig] = useState<SetBoardRequest>(initial);
   const [template, setTemplate] = useState(NONE);
   const fonts = useQuery(getFontsOptions()).data ?? [];
@@ -77,7 +80,6 @@ export function BoardDialog({ initial, isNew, onClose }: { initial: SetBoardRequ
   // vzhlady s kreslenim pre druh tabule (listove pre listove, body pre ostatne); zvoleny ostava vo vybere
   const renderer = flaps ? "flaps" : "led-matrix";
   const shownDesigns = designs.filter((d) => d.renderer === renderer || d.id === config.design);
-
   // iny vyrobca: novej tabule s nezmenenym profilom a tabuli inej rodiny patri predvoleny profil noveho vyrobcu
   const changeManufacturer = (c: SetBoardRequest, manufacturer: string): SetBoardRequest => {
     if (manufacturer === c.manufacturer) return c;
@@ -162,9 +164,25 @@ export function BoardDialog({ initial, isNew, onClose }: { initial: SetBoardRequ
             {amplifier && <FieldDescription className="-mt-4">{t("field.address.amplifier.hint")}</FieldDescription>}
             {controller && <FieldDescription className="-mt-4">{t("field.address.aksignal.hint")}</FieldDescription>}
             {remoteAudio && <FieldDescription className="-mt-4">{t("field.address.remoteaudio.hint")}</FieldDescription>}
-            <FormField label={t("field.name")}>
-              <Input value={config.name} onChange={(e) => setConfig({ ...config, name: e.target.value })} />
-            </FormField>
+            {stations.length > 0 || config.station !== null ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField label={t("field.name")}>
+                  <Input value={config.name} onChange={(e) => setConfig({ ...config, name: e.target.value })} />
+                </FormField>
+                <FormField label={t("field.station")} hint={controller ? t("field.station.aksignal.hint") : undefined}>
+                  <OptionSelect
+                    value={stationValue(config.station)}
+                    onValueChange={(station) => setConfig({ ...config, station: stationOf(station) })}
+                    options={stationOptions(stations, config.station, t("station.none"))}
+                    className="w-full"
+                  />
+                </FormField>
+              </div>
+            ) : (
+              <FormField label={t("field.name")}>
+                <Input value={config.name} onChange={(e) => setConfig({ ...config, name: e.target.value })} />
+              </FormField>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label={t("field.manufacturer")}>
                 <OptionSelect

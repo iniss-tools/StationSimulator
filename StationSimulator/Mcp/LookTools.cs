@@ -179,7 +179,8 @@ public static class LookTools
             Profile = profile is { } patch ? McpRequests.PatchProfile(current.Profile, patch) : current.Profile,
             Design = defaultDesign ? null : design ?? current.Design,
             Fault = current.Fault,
-            SecondAddress = current.SecondAddress
+            SecondAddress = current.SecondAddress,
+            Station = current.Station
         };
         (await handler.Handle(new SetBoardCommand(current.Line, current.Address, request), cancellationToken)).ThrowIfFailed();
         var saved = (await board.Handle(new GetBoardQuery(id), cancellationToken)).ValueOrThrow();

@@ -84,9 +84,9 @@ public static class McpRequests
     public static string ViewUrl(HttpRequest? request, string route) =>
         request is null ? "#" + route : $"{request.Scheme}://{request.Host}{request.PathBase}/#{route}";
 
-    /// <summary>Tabula; <paramref name="secondAddress" /> 0 = bez druhej adresy, null = ponechat.</summary>
+    /// <summary>Tabula; <paramref name="secondAddress" /> a <paramref name="station" /> 0 = bez druhej adresy a stanice, null = ponechat.</summary>
     public static SetBoardRequest Board(BoardDto? current, int line, int address, string? manufacturer, string? name, int? width, int? rows, int? rowHeight,
-        int? secondAddress)
+        int? secondAddress, int? station = null)
     {
         if (current is null && string.IsNullOrWhiteSpace(manufacturer))
             throw new McpException(string.Create(CultureInfo.InvariantCulture, $"board.new: Board {line}-{address} does not exist; a new board needs a manufacturer."));
@@ -101,7 +101,8 @@ public static class McpRequests
             Profile = profile with { Width = width ?? profile.Width, Rows = rows ?? profile.Rows, RowHeight = rowHeight ?? profile.RowHeight },
             Design = current?.Design,
             Fault = current?.Fault ?? new BoardFaultDto(FaultKind.None),
-            SecondAddress = secondAddress is 0 ? null : secondAddress ?? current?.SecondAddress
+            SecondAddress = secondAddress is 0 ? null : secondAddress ?? current?.SecondAddress,
+            Station = StationFilter.Value(station, current?.Station)
         };
     }
 }

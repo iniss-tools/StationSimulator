@@ -1,4 +1,5 @@
-// Archiv tabul a hlaseni INISSu - denne subory TAB/REP z priecinkov logov (ako v INISSView). Filtruje a strankuje server.
+// Archiv tabul a hlaseni INISSu - denne subory TAB/REP z priecinkov logov (ako v INISSView). Filtruje a strankuje server,
+// pri viacerych staniciach servera INISS2 aj podla stanice zvolenej v zahlavi.
 import { useCallback, useEffect, useMemo, useState, type SubmitEvent } from "react";
 import { ListPlus, RefreshCw, Search, TriangleAlert } from "lucide-react";
 import {
@@ -13,6 +14,7 @@ import {
   type ReportArchiveEntryDto,
   type TableArchiveEntryDto,
 } from "@/api";
+import { useStation } from "@/app/station-choice";
 import { CheckField } from "@/components/common/form-field";
 import { OptionSelect } from "@/components/common/option-select";
 import { PageHeader } from "@/components/common/page-header";
@@ -30,6 +32,7 @@ type ArchiveQuery = NonNullable<GetTableArchiveData["query"]>;
 
 export function ArchivePage({ kind }: { kind: ArchiveKind }) {
   const can = useCan();
+  const station = useStation();
   const [days, setDays] = useState<ArchiveDaysDto | null>(null);
   const [date, setDate] = useState("");
   const [train, setTrain] = useState("");
@@ -61,7 +64,14 @@ export function ArchivePage({ kind }: { kind: ArchiveKind }) {
   const load = useCallback(
     (offset: number) => {
       if (!date) return;
-      const query: ArchiveQuery = { train: filter.train || undefined, text: filter.text || undefined, newest, offset, limit: PAGE };
+      const query: ArchiveQuery = {
+        train: filter.train || undefined,
+        text: filter.text || undefined,
+        newest,
+        offset,
+        limit: PAGE,
+        station: station ?? undefined,
+      };
       const done = (page: { total: number; skipped: number }) => {
         setTotal(page.total);
         setSkipped(page.skipped);
@@ -79,7 +89,7 @@ export function ArchivePage({ kind }: { kind: ArchiveKind }) {
             });
       request.catch((e) => setError(errorText(e)));
     },
-    [kind, date, filter, newest],
+    [kind, date, filter, newest, station],
   );
   useEffect(() => load(0), [load]);
 

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getTrafficStatisticsOptions, useSimulatorState } from "@/api";
+import { useStation } from "@/app/station-choice";
 import { OptionSelect } from "@/components/common/option-select";
 import { PageHeader } from "@/components/common/page-header";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useNow } from "@/hooks/use-now";
+import { belongsTo } from "@/lib/stations";
 import { cn } from "@/lib/utils";
 import { locale, t } from "@/i18n";
 import { activeLines, boardBuckets, boardTotals, bucketTimes, lineBuckets, RANGES, rangeEnd, type RangeKey } from "./statistics";
@@ -30,15 +32,22 @@ function formatGap(ms: number | null): string {
 
 export function StatisticsPage() {
   const live = useSimulatorState();
+  // pri zvolenej stanici len jej zariadenia a linky s nimi (linky su spolocne pre vsetky stanice)
+  const station = useStation();
+  const stationLines = live.lines.filter((l) => station === null || live.boards.some((b) => b.line === l.number && belongsTo(b, station)));
   const [range, setRange] = useState<RangeKey>("hour");
   const [offset, setOffset] = useState(0);
-  const [line, setLine] = useState(ALL);
+  const [chosenLine, setLine] = useState(ALL);
+  // vybrana linka mohla po zmene stanice zmiznut
+  const line = stationLines.some((l) => l.number === chosenLine) ? chosenLine : ALL;
   const [selected, setSelected] = useState<string | null>(null);
   const now = useNow(30_000);
   const to = rangeEnd(now, range, offset);
   const from = to - RANGES[range] * 60_000;
   const query = useQuery({
-    ...getTrafficStatisticsOptions({ query: { from: new Date(from).toISOString(), to: new Date(to).toISOString(), line: line === ALL ? undefined : line } }),
+    ...getTrafficStatisticsOptions({
+      query: { from: new Date(from).toISOString(), to: new Date(to).toISOString(), line: line === ALL ? undefined : line, station: station ?? undefined },
+    }),
     placeholderData: keepPreviousData,
   });
   const data = query.data;
@@ -66,7 +75,7 @@ export function StatisticsPage() {
   const boardName = (lineNumber: number, address: number) => live.boards.find((b) => b.line === lineNumber && b.address === address)?.name ?? "";
   const lineOptions = [
     { value: ALL, label: t("stats.allLines") },
-    ...live.lines.map((l) => ({ value: l.number, label: l.name ? `${l.number} – ${l.name}` : String(l.number) })),
+    ...stationLines.map((l) => ({ value: l.number, label: l.name ? `${l.number} – ${l.name}` : String(l.number) })),
   ];
   const dateRange = new Intl.DateTimeFormat(locale(), { dateStyle: "short", timeStyle: "short" }).formatRange(new Date(from), new Date(to));
 

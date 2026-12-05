@@ -22,9 +22,10 @@ public static class SchemaTools
     [Authorize(Policy = Permissions.SimulatorView)]
     public static async Task<SchemasResult> ListSchemas(
         IQueryHandler<GetStationSchemasQuery, IReadOnlyList<StationSchemaDto>> handler,
-        CancellationToken cancellationToken) =>
-        new((await handler.Handle(new GetStationSchemasQuery(), cancellationToken)).ValueOrThrow().Select(s => new SchemaSummary(s.Id, s.Name, s.Width,
-            s.Height, s.Elements.Count(e => !StationSchemaRequestValidator.IsDevice(e.Kind)), s.Elements.Count(e => StationSchemaRequestValidator.IsDevice(e.Kind)),
+        [Description("Only schemas of this station (number from get_status); null = all schemas.")] int? station = null,
+        CancellationToken cancellationToken = default) =>
+        new((await handler.Handle(new GetStationSchemasQuery(), cancellationToken)).ValueOrThrow().Where(s => station is null || s.Station == station)
+            .Select(s => new SchemaSummary(s.Id, s.Name, s.Station, s.Width, s.Height, s.Elements.Count(e => !StationSchemaRequestValidator.IsDevice(e.Kind)), s.Elements.Count(e => StationSchemaRequestValidator.IsDevice(e.Kind)),
             s.Background is not null)).ToList());
 
     [McpServerTool(Name = "get_schema", Title = "Station schema", ReadOnly = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
@@ -55,14 +56,20 @@ public static class SchemaTools
         [Description("Canvas height in canvas units (100-20000).")] int height,
         [Description("Elements in drawing order - later elements cover earlier ones.")] IReadOnlyList<SchemaElementDto> elements,
         [Description("Number of the schema to replace; omit to create a new one.")] int? id = null,
+        [Description("Station of the schema (number from get_status); 0 = none, omit to keep (a new schema has none).")] int? station = null,
         CancellationToken cancellationToken = default)
     {
         if (id is null)
-            return (await create.Handle(new CreateStationSchemaCommand(new StationSchemaRequest(name, width, height, elements)), cancellationToken)).ValueOrThrow();
+        {
+            var created = new StationSchemaRequest(name, width, height, elements) { Station = StationFilter.Value(station, null) };
+            return (await create.Handle(new CreateStationSchemaCommand(created), cancellationToken)).ValueOrThrow();
+        }
+
         var existing = await Find(schemas, id.Value, cancellationToken).ConfigureAwait(false);
-        // umiestnenie a krytie obrazka pozadia ostava, nastroj meni len platno a prvky
+        // umiestnenie a krytie obrazka pozadia aj stanica ostava, nastroj meni len platno a prvky
         var request = new StationSchemaRequest(name, width, height, elements)
         {
+            Station = StationFilter.Value(station, existing.Station),
             BackgroundOpacity = existing.BackgroundOpacity,
             BackgroundX = existing.BackgroundX,
             BackgroundY = existing.BackgroundY,

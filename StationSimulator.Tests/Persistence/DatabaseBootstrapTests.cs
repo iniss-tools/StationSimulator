@@ -163,6 +163,26 @@ public sealed class DatabaseBootstrapTests
     }
 
     [TestMethod]
+    public async Task Ulozenie_StaniceAStanicaTabule()
+    {
+        var paths = Paths();
+        await DatabaseBootstrap.PrepareAsync(paths, DatabaseConnection.Sqlite(paths.DatabaseFile), NullLogger.Instance);
+        await using var db = ServerDatabase.Open(paths.DatabaseFile);
+        var repository = new SimulatorConfigRepository(db);
+
+        await repository.SaveAsync(Config with
+        {
+            Boards = [Config.Boards[0] with { Station = 5400010 }, Config.Boards[1]],
+            Stations = [new StationConfig(5400020, "Horany"), new StationConfig(5400010, "Lipovec") { Audio = ["Lipovec", "Fronta L"] }]
+        }, CancellationToken.None);
+        var saved = await repository.LoadAsync(CancellationToken.None);
+
+        CollectionAssert.AreEqual(new int?[] { 5400010, null }, saved.Boards.Select(b => b.Station).ToArray());
+        CollectionAssert.AreEqual(new[] { "5400010 Lipovec Lipovec|Fronta L", "5400020 Horany " },
+            saved.Stations.Select(s => $"{s.Number} {s.Name} {string.Join('|', s.Audio)}").ToArray());
+    }
+
+    [TestMethod]
     public async Task Nastavenie_UlozeneVsetkyHodnoty()
     {
         var paths = Paths();

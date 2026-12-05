@@ -34,6 +34,9 @@ public abstract class AppDbContext(DbContextOptions options) : IdentityDbContext
     /// <summary>Tabule simulatora.</summary>
     public DbSet<BoardRecord> Boards => Set<BoardRecord>();
 
+    /// <summary>Stanice servera INISS2, ku ktorym patria zariadenia.</summary>
+    public DbSet<StationRecord> Stations => Set<StationRecord>();
+
     /// <summary>Definicie virtualnych tabul.</summary>
     public DbSet<VirtualBoard> VirtualBoards => Set<VirtualBoard>();
 
@@ -137,6 +140,14 @@ public abstract class AppDbContext(DbContextOptions options) : IdentityDbContext
             board.Property(b => b.Profile).HasConversion(p => ProfileJson.Write(p), j => ProfileJson.Read(j));
             board.Property(b => b.Design).HasMaxLength(100);
             board.Property(b => b.FaultKind).HasMaxLength(20).HasConversion(f => SimulatorConfigJson.Key(f), k => SimulatorConfigJson.Parse<FaultKind>(k));
+        });
+        builder.Entity<StationRecord>(station =>
+        {
+            station.ToTable("Stations");
+            station.HasKey(s => s.Number);
+            station.Property(s => s.Number).ValueGeneratedNever();
+            station.Property(s => s.Name).HasMaxLength(100);
+            station.Property(s => s.Audio).HasDefaultValue("[]");
         });
         builder.Entity<VirtualBoard>(board =>
         {

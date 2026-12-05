@@ -20,6 +20,7 @@ public static class BoardErrors
     public const string Flaps = "board.flaps";
     public const string CharFonts = "board.charFonts";
     public const string AkSignal = "board.akSignal";
+    public const string Station = "board.station";
     public const string FaultKind = "fault.kind";
     public const string FaultDelay = "fault.delay";
     public const string FaultStatus = "fault.status";
@@ -33,4 +34,7 @@ public static class BoardErrors
     public static Error NothingPlaying(string id) => Error.Problem("board.nothingPlaying", $"Nothing is playing on {id}.");
 
     public static Error Invalid(string message) => Error.Problem("board.invalid", message);
+
+    public static Error StationNotFound(int station) =>
+        Error.Problem(Station, string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Station {station} does not exist."));
 }

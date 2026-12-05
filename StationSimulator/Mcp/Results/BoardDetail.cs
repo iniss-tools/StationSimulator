@@ -12,6 +12,10 @@ public sealed record BoardDetail(
     int Address,
     [property: Description("Second address of a two-sided board; null = only one.")]
     int? SecondAddress,
+    [property: Description("Station number the board belongs to (from get_status); null = none.")]
+    int? Station,
+    [property: Description(StationFilter.DevicesDescription)]
+    IReadOnlyList<int> Stations,
     string Manufacturer,
     [property: Description("elen, chars, flaps, amplifier, aksignal, remoteaudio or unknown.")]
     string Family,

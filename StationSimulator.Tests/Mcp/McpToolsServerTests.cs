@@ -10,6 +10,7 @@ using StationSimulator.Contracts.Keys;
 using StationSimulator.Contracts.Lines;
 using StationSimulator.Contracts.Scenarios;
 using StationSimulator.Contracts.Schemas;
+using StationSimulator.Contracts.Station;
 using StationSimulator.Contracts.Virtual;
 using AkSignalProfile = StationSimulator.Core.Boards.AkSignal.AkSignalProfile;
 using BoardProfile = StationSimulator.Core.Boards.BoardProfile;
@@ -462,6 +463,57 @@ public sealed class McpToolsServerTests
             actions.ToArray());
         CollectionAssert.IsSubsetOf(mcp.WriteTools.ToArray(), mcp.Called.ToArray(), "kazdy nastroj so zapisom musi byt v tomto teste");
         CollectionAssert.Contains(mcp.Called.ToArray(), "get_iniss_station");
+    }
+
+    [TestMethod]
+    public async Task Stanice_FilterAStanicaVoVysledkoch()
+    {
+        var (server, mcp) = await StartWithData("operator");
+        await using var serverScope = server;
+        await using var mcpScope = mcp;
+        // dve stanice servera INISS2; ustredna 20-5 ma svetlo Dolneho Mesta, tabulu 7-129 agent priradi Hornej Vsi
+        var import = await server.Client().PostAsJsonAsync("/api/station", new StationImportRequest([], [])
+        {
+            Stations = [new StationDto(5400010, "Dolné Mesto") { Audio = ["DM rozhlas"] }, new StationDto(5400020, "Horná Ves")]
+        }, TestContext.CancellationToken);
+        Assert.AreEqual(HttpStatusCode.OK, import.StatusCode);
+        var board = await mcp.Call("set_board", new() { ["line"] = 7, ["address"] = 129, ["station"] = 5400020 });
+        Assert.AreEqual(5400020, board.GetProperty("station").GetInt32());
+        Assert.AreEqual(5400020, (await mcp.Call("get_board", new() { ["id"] = "7-129" })).GetProperty("stations")[0].GetInt32());
+
+        var stations = (await mcp.Call("get_status")).GetProperty("stations").EnumerateArray()
+            .Select(s => (s.GetProperty("number").GetInt32(), s.GetProperty("name").GetString(), s.GetProperty("devices").GetInt32())).ToArray();
+        CollectionAssert.AreEqual(new[] { (5400010, "Dolné Mesto", 1), (5400020, "Horná Ves", 1) }, stations);
+        string[] Ids(JsonElement result, string list) => result.GetProperty(list).EnumerateArray().Select(b => b.GetProperty("id").GetString()!).ToArray();
+        CollectionAssert.AreEqual(new[] { "20-5" }, Ids(await mcp.Call("list_boards", new() { ["station"] = 5400010 }), "boards"));
+        CollectionAssert.AreEqual(new[] { "7-129" }, Ids(await mcp.Call("list_boards", new() { ["station"] = 5400020, ["includeText"] = false }), "boards"));
+        StringAssert.Contains(await mcp.Error("list_boards", new() { ["station"] = 5400099 }), "station.notFound");
+        var controller = (await mcp.Call("get_aksignal", new() { ["station"] = 5400010 })).GetProperty("controllers").EnumerateArray().Single();
+        Assert.AreEqual((5400010, "Nástupište 1"), (controller.GetProperty("stations")[0].GetInt32(), controller.GetProperty("lights")[0].GetString()));
+        Assert.AreEqual(0, (await mcp.Call("get_aksignal", new() { ["station"] = 5400020 })).GetProperty("controllers").GetArrayLength());
+
+        // archiv podla nazvu stanice v zazname, statistika a porovnanie podla zariadeni stanice
+        Assert.AreEqual(3, (await mcp.Call("get_table_archive", new() { ["station"] = 5400010 })).GetProperty("total").GetInt32());
+        Assert.AreEqual(0, (await mcp.Call("get_table_archive", new() { ["station"] = 5400020 })).GetProperty("total").GetInt32());
+        Assert.AreEqual(0, (await mcp.Call("get_report_archive", new() { ["station"] = 5400020 })).GetProperty("total").GetInt32());
+        await mcp.Call("get_recent_reports", new() { ["station"] = 5400010 });
+        StringAssert.Contains(await mcp.Error("get_report_archive", new() { ["station"] = 5400099 }), "station.notFound");
+        var statistics = await mcp.Call("get_traffic_statistics", new() { ["station"] = 5400020 });
+        Assert.IsTrue(statistics.GetProperty("lines").EnumerateArray().All(l => l.GetProperty("line").GetInt32() == 7));
+        Assert.AreEqual(0, (await mcp.Call("compare_recordings", new() { ["a"] = "pred", ["b"] = "po", ["station"] = 5400020 })).GetProperty("boards")
+            .GetArrayLength());
+
+        // schema stanice: nova so stanicou, nahradenie stanicu necha, 0 ju zrusi
+        var plan = await mcp.Call("save_schema", new() { ["name"] = "Horná Ves", ["width"] = 800, ["height"] = 400, ["elements"] = Array.Empty<object>(), ["station"] = 5400020 });
+        var planId = plan.GetProperty("id").GetInt32();
+        Assert.AreEqual(5400020, plan.GetProperty("station").GetInt32());
+        CollectionAssert.AreEqual(new[] { "Horná Ves" }, (await mcp.Call("list_schemas", new() { ["station"] = 5400020 })).GetProperty("schemas").EnumerateArray()
+            .Select(s => s.GetProperty("name").GetString()).ToArray());
+        var kept = await mcp.Call("save_schema", new() { ["id"] = planId, ["name"] = "Horná Ves 2", ["width"] = 800, ["height"] = 400, ["elements"] = Array.Empty<object>() });
+        Assert.AreEqual(5400020, kept.GetProperty("station").GetInt32());
+        var cleared = await mcp.Call("save_schema", new() { ["id"] = planId, ["name"] = "Horná Ves 2", ["width"] = 800, ["height"] = 400, ["elements"] = Array.Empty<object>(), ["station"] = 0 });
+        Assert.AreEqual(JsonValueKind.Null, cleared.GetProperty("station").ValueKind);
+        Assert.AreEqual(JsonValueKind.Null, (await mcp.Call("set_board", new() { ["line"] = 7, ["address"] = 129, ["station"] = 0 })).GetProperty("station").ValueKind);
     }
 
     /// <summary>Sprava APEL s textom prveho riadku tabule 129 ako hex.</summary>

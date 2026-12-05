@@ -22,6 +22,7 @@ public static class McpMapper
         return new StatusResult(
             state.Lines.Select(l => new LineSummary(l.Number, l.Name, l.TableClass, l.Endpoint, l.Status, l.StatusDetail, l.StatusSince, l.LastReceivedAt,
                 boardsPerLine.GetValueOrDefault(l.Number), l.Stats.Frames, l.Stats.BadFrames)).ToArray(),
+            state.Stations.Select(s => new StationSummary(s.Number, s.Name, s.Audio, state.Boards.Count(b => b.Stations.Contains(s.Number)))).ToArray(),
             state.Boards.Where(HasIssue).Select(b => new BoardIssue(b.Id, b.Name, b.Fault.Kind, b.PoweredOff, b.Mismatch)).ToArray());
     }
 
@@ -46,7 +47,7 @@ public static class McpMapper
         return new BoardsResult(boards.Select(b =>
         {
             var text = byId?.GetValueOrDefault(b.Id);
-            return new BoardSummary(b.Id, b.Name, b.Line, b.Address, b.Manufacturer, b.Display.Family, text?.Version ?? b.Version, b.PoweredOff, b.Fault.Kind,
+            return new BoardSummary(b.Id, b.Name, b.Line, b.Address, b.Stations, b.Manufacturer, b.Display.Family, text?.Version ?? b.Version, b.PoweredOff, b.Fault.Kind,
                 b.Stats.LastFrameAt, text?.Rows);
         }).ToArray());
     }
@@ -58,7 +59,7 @@ public static class McpMapper
     public static BoardDetail ToBoardDetail(BoardDto board, BoardTextDto? text, bool raw, IReadOnlyCollection<string> designs)
     {
         ArgumentNullException.ThrowIfNull(board);
-        return new BoardDetail(board.Id, board.Name, board.Line, board.Address, board.SecondAddress, board.Manufacturer, board.Display.Family, board.Design,
+        return new BoardDetail(board.Id, board.Name, board.Line, board.Address, board.SecondAddress, board.Station, board.Stations, board.Manufacturer, board.Display.Family, board.Design,
             DesignInUse(board, designs), board.AutoCreated, board.PoweredOff, board.Fault, board.Mismatch, board.Stats, board.Display.Brightness, board.Display.Clock,
             text?.Version ?? board.Version, text?.Rows ?? [], raw ? board.Profile : null, raw ? board.Display : null);
     }

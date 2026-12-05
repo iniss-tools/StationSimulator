@@ -40,11 +40,13 @@ public sealed class ReportMonitor(ILiveNotifier live)
     }
 
     /// <summary>Najnovsich <paramref name="limit" /> zaznamov od najnovsieho.</summary>
-    public ReportMonitorDto Snapshot(int limit)
+    /// <param name="limit">najviac zaznamov</param>
+    /// <param name="place">len zaznamy s vyhovujucim miestom udalosti (stanica); null = vsetky</param>
+    public ReportMonitorDto Snapshot(int limit, Func<string, bool>? place = null)
     {
         lock (_lock)
         {
-            var entries = _tail.Entries;
+            IReadOnlyList<ReportArchiveEntry> entries = place is null ? _tail.Entries : _tail.Entries.Where(e => place(e.Station)).ToList();
             var newest = entries.Skip(Math.Max(0, entries.Count - limit)).Reverse().Select(DtoMapper.ToDto).ToArray();
             return new ReportMonitorDto(_tail.Day?.Date, _tail.Day is { } day ? Path.GetFileName(day.Path) : null, newest, entries.Count, _tail.Skipped);
         }

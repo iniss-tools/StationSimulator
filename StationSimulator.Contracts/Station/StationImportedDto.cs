@@ -27,4 +27,10 @@ public sealed record StationImportedDto(
 
     /// <summary>Tabule, ktore dostali celo z dat stanice.</summary>
     public int FacesAssigned { get; init; }
+
+    /// <summary>Nove stanice servera INISS2.</summary>
+    public int StationsAdded { get; init; }
+
+    /// <summary>Stanice, ktore v datach servera uz nie su a nepatri k nim ziadne zariadenie.</summary>
+    public int StationsRemoved { get; init; }
 }

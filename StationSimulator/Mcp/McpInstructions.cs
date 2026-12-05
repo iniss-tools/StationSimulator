@@ -10,5 +10,6 @@ public static class McpInstructions
         A board id is "line-address", e.g. "1-12".
         Board families: elen (LED matrix), chars (LCD character displays), flaps (split-flap displays), amplifier (ELSVO audio amplifier switching).
         Line status "connected" means INISS is connected; "lost" means INISS disconnected and the line waits for it.
+        An INISS2 server may serve several stations: get_status lists them by number, and tools with a station parameter show only that station.
         """;
 }
